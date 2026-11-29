@@ -1,6 +1,9 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
-import { GettingStartedChecklist } from '@/src/features/dashboard/GettingStartedChecklist';
+import {
+  GettingStartedChecklist,
+  resolveMobileHasCompleteLineup,
+} from '@/src/features/dashboard/GettingStartedChecklist';
 
 jest.mock('expo-router', () => ({
   Link: ({ children }: { children: React.ReactNode }) => children,
@@ -51,6 +54,21 @@ describe('GettingStartedChecklist', () => {
       />,
     );
 
+    expect(toJSON()).toBeNull();
+  });
+
+  it('stays hidden when a season-wide complete lineup exists even if the active gameweek shows 4 starters', () => {
+    const hasCompleteLineup = resolveMobileHasCompleteLineup(4, true, true);
+    const { toJSON } = render(
+      <GettingStartedChecklist
+        hasSquad
+        ownedPlayerCount={8}
+        hasCompleteLineup={hasCompleteLineup}
+        hasLeague
+      />,
+    );
+
+    expect(hasCompleteLineup).toBe(true);
     expect(toJSON()).toBeNull();
   });
 });

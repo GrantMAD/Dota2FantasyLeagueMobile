@@ -16,7 +16,10 @@ import {
   keepLatestGameweekScoreActivities,
 } from '@/src/features/friends/api';
 import { DashboardLiveMatches } from '@/src/features/dashboard/DashboardLiveMatches';
-import { GettingStartedChecklist } from '@/src/features/dashboard/GettingStartedChecklist';
+import {
+  GettingStartedChecklist,
+  resolveMobileHasCompleteLineup,
+} from '@/src/features/dashboard/GettingStartedChecklist';
 import { TransferDeadlineRush } from '@/src/features/dashboard/TransferDeadlineRush';
 import { PersonalGoalsProgress } from '@/src/features/fantasy/PersonalGoalsProgress';
 import { getMatches } from '@/src/features/competition/api';
@@ -132,7 +135,11 @@ export default function HomeScreen() {
   const activeSquadCount = squadSummaryQuery.data?.activeSquadCount ?? 0;
   const hasActiveSquad = !squadSummaryQuery.isPending && !squadSummaryQuery.isError && activeSquadCount > 0;
   const hasSquad = squadSize > 0;
-  const hasCompleteLineup = starters.length === 5 && starters.some((entry) => entry.is_captain);
+  const hasCompleteLineup = resolveMobileHasCompleteLineup(
+    starters.length,
+    starters.some((entry) => entry.is_captain),
+    query.data?.hasCompleteLineup,
+  );
   const displayName = profileQuery.data?.displayName?.trim() || profileQuery.data?.username;
   const pointTrend = analyticsQuery.isError
     ? { text: 'Trend unavailable' }

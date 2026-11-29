@@ -8,6 +8,14 @@ interface GettingStartedChecklistProps {
   hasLeague: boolean;
 }
 
+export function resolveMobileHasCompleteLineup(
+  starterCount: number,
+  hasCaptain: boolean,
+  hasCompleteSeasonLineup?: boolean,
+): boolean {
+  return Boolean(hasCompleteSeasonLineup) || (starterCount === 5 && hasCaptain);
+}
+
 export function GettingStartedChecklist({
   hasSquad,
   ownedPlayerCount,

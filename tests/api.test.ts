@@ -150,6 +150,7 @@ describe('mobile data access', () => {
       fantasySeasonId: 12,
       seasonId: 3,
       hasSquad: true,
+      hasCompleteLineup: true,
       budget: 45,
       freeTransfers: 1,
       totalPoints: 0,
@@ -177,6 +178,7 @@ describe('mobile data access', () => {
     });
 
     await expect(getDashboardFantasyContext()).resolves.toMatchObject({
+      hasCompleteLineup: true,
       gameweek: { id: 7, status: 'active', isLocked: true },
     });
     expect(mobileFantasyContextRpc).toHaveBeenCalledWith('mobile_get_dashboard_fantasy_context');

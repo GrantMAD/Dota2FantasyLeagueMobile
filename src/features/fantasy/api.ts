@@ -48,6 +48,7 @@ export interface FantasyContext {
   fantasySeasonId: number | null;
   seasonId: number | null;
   hasSquad: boolean;
+  hasCompleteLineup?: boolean;
   budget: number;
   freeTransfers: number;
   totalPoints: number;
@@ -491,6 +492,7 @@ async function loadFantasyContext(
     fantasySeasonId: value.fantasySeasonId,
     seasonId: value.seasonId,
     hasSquad: value.hasSquad,
+    hasCompleteLineup: typeof value.hasCompleteLineup === 'boolean' ? value.hasCompleteLineup : undefined,
     budget: value.budget,
     freeTransfers: value.freeTransfers,
     totalPoints: value.totalPoints,
