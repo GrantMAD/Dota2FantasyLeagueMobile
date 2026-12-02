@@ -16,7 +16,7 @@ export interface PlayerAnalytics {
   latestPrice: number;
   priceChange: number;
   form: number[];
-  projectedPoints: number;
+  historicalFormEstimate: number;
   bestPoints: number;
   floor: number;
   ceiling: number;
@@ -69,13 +69,12 @@ export function buildPlayerAnalytics(
     }
   }
 
-  // Smarter weighted projection: 50% last 3 games form, 30% last 5 games form, 20% season average
-  let projectedPoints = averagePoints;
+  let historicalFormEstimate = averagePoints;
   if (form.length > 0) {
     const last3 = form.slice(-3);
     const avgLast3 = last3.reduce((sum, v) => sum + v, 0) / last3.length;
     const avgLast5 = form.reduce((sum, v) => sum + v, 0) / form.length;
-    projectedPoints = avgLast3 * 0.5 + avgLast5 * 0.3 + averagePoints * 0.2;
+    historicalFormEstimate = avgLast3 * 0.5 + avgLast5 * 0.3 + averagePoints * 0.2;
   }
 
   const roleAverage = options?.roleAverage ?? null;
@@ -91,7 +90,7 @@ export function buildPlayerAnalytics(
       (previousPricedSample?.price ?? latestPricedSample?.price ?? 0)
     ).toFixed(2)),
     form,
-    projectedPoints: Number(projectedPoints.toFixed(2)),
+    historicalFormEstimate: Number(historicalFormEstimate.toFixed(2)),
     bestPoints: Math.max(0, ...points),
     floor,
     ceiling,

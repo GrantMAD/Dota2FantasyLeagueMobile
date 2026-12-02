@@ -10,24 +10,49 @@ import { useAuth } from '@/src/lib/auth';
 import { useMobileFeedback } from '@/src/components/MobileFeedbackProvider';
 
 const features = [
-  ['Floor, Ceiling & Volatility Index', '10th and 90th percentile outcome ranges and volatility ratings so you never get caught out by boom-or-bust trap picks.'],
-  ['Weighted Points Projections', 'Dynamic projections factoring 3-gameweek form momentum, 5-week baselines, and position benchmarks.'],
-  ['Differential Scout & Recommendations', 'Uncover low-ownership (<15%) hidden gems outperforming their price bracket to climb past your league rivals.'],
-  ['Position Benchmark (+/- vs Role)', 'Accurately evaluate player value by measuring performance deltas against the average for their exact primary role.'],
-  ['Squad & Lineup Optimiser', 'Intelligent starter and captain suggestion engine targeting highest expected gameweek points output.'],
-  ['Price Movement & Deadline Alerts', 'Track players on the verge of price changes as ownership and transfer velocity peak before locks.'],
+  {
+    title: 'Historical Match-Score Range & Volatility',
+    description: 'Score ranges and variation from recorded player performances. These describe past results, not calibrated future outcomes.',
+    status: 'In app · entitlement-gated',
+  },
+  {
+    title: 'Weighted Historical Form Estimate',
+    description: 'A weighted summary of recent match scores, not a validated prediction of future points.',
+    status: 'In app · entitlement-gated',
+  },
+  {
+    title: 'Differential Scout & Market Signals',
+    description: 'Recorded overall ownership and recent scores only. This is not AI, a forecast, or private-league scouting.',
+    status: 'In app · entitlement-gated',
+  },
+  {
+    title: 'Position Benchmark (+/- vs Role)',
+    description: 'A role-relative benchmark is not currently populated in the mobile app.',
+    status: 'Future roadmap',
+  },
+  {
+    title: 'Squad & Lineup Optimiser',
+    description: 'A future feature dependent on validated forecasts; it is not currently available.',
+    status: 'Future roadmap',
+  },
+  {
+    title: 'Expanded Price Intelligence',
+    description: 'Recorded price history and actual price-change alerts already exist. Future additions will not predict changes without reliable, timely data.',
+    status: 'Existing basics · future expansion',
+  },
 ];
 
 const capabilities = [
-  ['Squad building and transfers', true],
-  ['Classic and H2H leagues', true],
-  ['Global leaderboard & standings', true],
-  ['Basic match stats & box scores', true],
-  ['Floor, ceiling & volatility range', false],
-  ['Weighted Next GW projections', false],
-  ['Differential scout & AI transfers', false],
-  ['Role benchmark index (+/- vs position)', false],
-  ['Squad & lineup optimiser', false],
+  { label: 'Squad building and transfers', status: 'Free' },
+  { label: 'Classic and H2H leagues', status: 'Free' },
+  { label: 'Global leaderboard & standings', status: 'Free' },
+  { label: 'Basic match stats & box scores', status: 'Free' },
+  { label: 'Price history and actual price-change alerts', status: 'Free' },
+  { label: 'Historical match-score range and volatility', status: 'Entitlement-gated' },
+  { label: 'Weighted historical form estimate', status: 'Entitlement-gated' },
+  { label: 'Data-based player scouting', status: 'Entitlement-gated' },
+  { label: 'Role benchmark index (+/- vs position)', status: 'Future roadmap' },
+  { label: 'Validated forecasts and lineup optimisation', status: 'Future roadmap' },
 ];
 
 export default function PremiumScreen() {
@@ -85,9 +110,9 @@ export default function PremiumScreen() {
           <Text className="text-xs font-semibold uppercase tracking-[3px] text-amber-300">Advanced fantasy tools</Text>
           <Text className="text-3xl font-bold text-slate-50">Turn information into an edge.</Text>
           <Text className="text-sm leading-6 text-slate-300">
-            Premium is in active development, with deeper analytics, smarter projections, and sharper transfer intelligence for managers who want to plan one move ahead.
+            The app includes historical player analytics and market signals for entitled accounts. These describe past results, not future points; a paid Premium purchase flow is not available yet.
           </Text>
-          <Text className="text-xs leading-5 text-slate-400">Core fantasy gameplay remains free. Joining the waitlist does not start a subscription, and no email is sent when you join.</Text>
+          <Text className="text-xs leading-5 text-slate-400">Some tools already exist behind entitlement checks; validated forecasts and lineup optimisation remain planned. Core fantasy gameplay remains free. Joining the waitlist does not start a subscription, and no email is sent when you join.</Text>
           <Link href="/analytics" asChild>
             <Pressable className="min-h-11 self-start justify-center rounded-lg bg-brand-500 px-4">
               <Text className="font-bold text-on-accent">Use free analytics →</Text>
@@ -213,13 +238,13 @@ export default function PremiumScreen() {
             <Text className="text-xs font-semibold uppercase tracking-wider text-amber-300">The toolkit</Text>
             <Text className="mt-1 text-xl font-bold text-slate-50">Make every decision count</Text>
           </View>
-          {features.map(([title, description]) => (
-            <View key={title} className="gap-2 rounded-xl border border-slate-800 bg-slate-900 p-4">
+          {features.map((feature) => (
+            <View key={feature.title} className="gap-2 rounded-xl border border-slate-800 bg-slate-900 p-4">
               <View className="flex-row items-start justify-between gap-2">
-                <Text className="flex-1 font-bold text-slate-50">{title}</Text>
-                <Text className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-300">Planned</Text>
+                <Text className="flex-1 font-bold text-slate-50">{feature.title}</Text>
+                <Text className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-300">{feature.status}</Text>
               </View>
-              <Text className="text-sm leading-5 text-slate-400">{description}</Text>
+              <Text className="text-sm leading-5 text-slate-400">{feature.description}</Text>
             </View>
           ))}
         </View>
@@ -230,19 +255,26 @@ export default function PremiumScreen() {
           <View className="flex-row border-b border-slate-700 bg-slate-800/60 px-2 py-3">
             <Text className="flex-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Capability</Text>
             <Text className="w-14 text-center text-xs font-semibold text-slate-200">Free</Text>
-            <Text className="w-24 text-center text-xs font-semibold text-amber-300">Planned Premium</Text>
+            <Text className="w-24 text-center text-xs font-semibold text-amber-300">Premium status</Text>
           </View>
-          {capabilities.map(([label, free]) => (
-            <View key={String(label)} className="flex-row items-center border-b border-slate-800 px-2 py-3">
-              <Text className="flex-1 text-sm text-slate-300">{String(label)}</Text>
+          {capabilities.map(({ label, status }) => (
+            <View key={label} className="flex-row items-center border-b border-slate-800 px-2 py-3">
+              <Text className="flex-1 text-sm text-slate-300">{label}</Text>
               <Text
                 accessible
-                accessibilityLabel={free ? 'Included in free' : 'Not included in free'}
-                className={`w-14 text-center text-lg font-bold ${free ? 'text-emerald-300' : 'text-slate-500'}`}
+                accessibilityLabel={status === 'Free' ? 'Included in free' : 'Not included in free'}
+                className={`w-14 text-center text-lg font-bold ${status === 'Free' ? 'text-emerald-300' : 'text-slate-500'}`}
               >
-                {free ? '✓' : '−'}
+                {status === 'Free' ? '✓' : '−'}
               </Text>
-              <Text accessible accessibilityLabel="Planned for Premium" className="w-24 text-center text-lg font-bold text-amber-300">✓</Text>
+              <Text
+                accessible
+                accessibilityLabel={status === 'Free' ? 'Included for free' : status}
+                className="w-24 text-center text-[10px] font-semibold leading-4 text-amber-300"
+                numberOfLines={2}
+              >
+                {status === 'Free' ? 'Included' : status}
+              </Text>
             </View>
           ))}
         </View>
@@ -252,14 +284,14 @@ export default function PremiumScreen() {
             <Text className="text-xs font-semibold uppercase tracking-wider text-emerald-300">Available now</Text>
             <Text className="text-lg font-bold text-slate-50">The core game stays free</Text>
             <Text className="text-sm leading-5 text-slate-300">
-              Build your squad, make transfers, join leagues, follow the leaderboard, and use current analytics without a Premium subscription.
+              Build your squad, make transfers, join leagues, follow the leaderboard, and use free analytics, recorded price history, and actual price-change alerts. Some player analytics and scouting screens require an existing Premium entitlement.
             </Text>
           </View>
           <View className="gap-2 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-5">
             <Text className="text-xs font-semibold uppercase tracking-wider text-amber-300">Planned</Text>
             <Text className="text-lg font-bold text-slate-50">More ways to plan your season</Text>
             <Text className="text-sm leading-5 text-slate-300">
-              Floor and ceiling outcomes, weighted projections, differential scouting, role-relative analysis, and squad optimisation are planned Premium tools. Price movement and deadline alerts are also planned.
+              Future work includes backtested forecasts, uncertainty ranges, lineup optimisation, league-aware scouting, and richer price intelligence. Historical metrics will not be presented as predictions.
             </Text>
           </View>
         </View>

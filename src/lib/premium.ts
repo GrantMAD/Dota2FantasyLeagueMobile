@@ -1,4 +1,4 @@
-export type PremiumFeature = 'advanced-analytics' | 'ai-recommendations' | 'extended-history';
+export type PremiumFeature = 'advanced-analytics' | 'player-scouting' | 'extended-history';
 
 export function isPremiumUser(
   profile: {
@@ -28,5 +28,5 @@ export function canUsePremiumFeature(
   } | null | undefined,
   feature: PremiumFeature
 ): boolean {
-  return isPremiumUser(profile) && ['advanced-analytics', 'ai-recommendations', 'extended-history'].includes(feature);
+  return isPremiumUser(profile) && ['advanced-analytics', 'player-scouting', 'extended-history'].includes(feature);
 }

@@ -1021,7 +1021,7 @@ describe('mobile data access', () => {
         latestPrice: 9.5,
         priceChange: 1,
         form: [7, 12],
-        projectedPoints: 9.5,
+        historicalFormEstimate: 9.5,
         bestPoints: 12,
       },
     });

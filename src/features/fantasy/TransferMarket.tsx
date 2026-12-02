@@ -91,7 +91,7 @@ export function TransferMarket({
       current_price: p.current_price,
       ownership_percentage: p.ownership_percentage ?? null,
       recent_points: p.recent_points,
-    } as MarketPlayer));
+    }));
   }, [scoutPlayersList]);
   const professionalTeamsQuery = useQuery({
     queryKey: ['professional-teams'],
@@ -250,8 +250,7 @@ export function TransferMarket({
             Smart transfer suggestions
           </Text>
           <Text className="mt-1 text-xs leading-5 text-slate-300">
-            Role-matched swaps based on recent scoring, price movement, your budget, and squad limits.
-            Suggestions are advisory; the transfer server checks the final transaction.
+            Role-matched swaps use recent results and recorded price changes as historical context, alongside your budget and squad limits. They are not forecasts and do not calculate the net value of a transfer hit; Trade Review and the server validate the final move.
           </Text>
         </View>
         {selectedTeamId === null ? (
@@ -364,7 +363,6 @@ export function TransferMarket({
       <DifferentialScoutPanel
         candidates={scoutCandidatePlayers.length ? scoutCandidatePlayers : (marketQuery.data ?? [])}
         selectedPlayerInId={selectedInId ?? (quickAddIsSelected ? quickAddPlayerId ?? null : null)}
-        isLocked={false}
         onSelectPlayerIn={(scoutPlayer) => {
           setSuggestedSelection(null);
           setSelectionOverride({

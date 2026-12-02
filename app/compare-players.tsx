@@ -170,8 +170,8 @@ export default function ComparePlayersScreen() {
                   {hasPremium ? (
                     <>
                       <ComparisonRow
-                        label="Projected pts"
-                        values={query.data.map((player) => `${player.analytics?.projectedPoints?.toFixed(1) ?? '—'}`)}
+                        label="Historical estimate"
+                        values={query.data.map((player) => `${player.analytics?.historicalFormEstimate?.toFixed(1) ?? '—'}`)}
                         highlight
                       />
                       <ComparisonRow
@@ -189,7 +189,7 @@ export default function ComparePlayersScreen() {
                         highlight
                       />
                       <ComparisonRow
-                        label="5-GW Form"
+                        label="Recent match form"
                         values={query.data.map((player) => player.analytics?.form?.length ? player.analytics.form.map(f => f.toFixed(0)).join(', ') : '—')}
                         highlight
                       />
@@ -206,7 +206,7 @@ export default function ComparePlayersScreen() {
             {hasPremium ? (
               <View className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
                 <Text className="text-xs font-semibold text-amber-300">
-                  ★ Advanced Intelligence Active: Side-by-side floor/ceiling spreads, role benchmark deltas, projected points, and price deltas unlocked.
+                  ★ Advanced historical analytics active: score ranges, role benchmark deltas, weighted form estimates, and recorded price changes. These are not future-point forecasts.
                 </Text>
               </View>
             ) : (
@@ -216,7 +216,7 @@ export default function ComparePlayersScreen() {
                   <Text className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">Premium</Text>
                 </View>
                 <Text className="text-xs leading-4 text-slate-400">
-                  Upgrade to unlock projected points, 5-game form sparklines, and price movement deltas.
+                  Unlock historical score ranges, weighted form estimates, role comparisons, and recorded price context. These are not future-point forecasts.
                 </Text>
                 <Pressable
                   accessibilityRole="button"

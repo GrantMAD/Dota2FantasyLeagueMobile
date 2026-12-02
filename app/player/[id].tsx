@@ -307,7 +307,10 @@ export default function PlayerDetailScreen() {
                   <View>
                     <Text className="text-xs font-bold uppercase tracking-wider text-amber-400">Premium intelligence</Text>
                     <Text className="mt-0.5 text-xl font-extrabold" style={{ color: isDark ? '#f8fafc' : '#0f172a' }}>
-                      Form & Projections
+                      Historical Analytics
+                    </Text>
+                    <Text className="mt-1 text-[10px] leading-4 text-slate-400">
+                      Historical match scores and weighted form estimate; not a next-gameweek forecast.
                     </Text>
                   </View>
                   <View className="rounded-full border border-amber-500/40 bg-amber-500/20 px-2.5 py-1">
@@ -326,9 +329,9 @@ export default function PlayerDetailScreen() {
                   <View className="flex-row items-center justify-between gap-2">
                     <View>
                       <Text className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Outcome Range & Volatility
+                        Historical Match-Score Range & Volatility
                       </Text>
-                      <Text className="text-[10px] text-slate-500">10th vs 90th percentile realistic spread</Text>
+                      <Text className="text-[10px] text-slate-500">10th-90th percentile of recorded match scores</Text>
                     </View>
                     <View className="flex-row items-center gap-1.5">
                       <View
@@ -370,7 +373,7 @@ export default function PlayerDetailScreen() {
                     </View>
                   </View>
 
-                  {/* Floor / Projected / Ceiling Visual Range Bar */}
+                  {/* Historical range and weighted form estimate */}
                   <View className="mt-3">
                     <View
                       className="h-2.5 w-full overflow-hidden rounded-full"
@@ -393,9 +396,9 @@ export default function PlayerDetailScreen() {
                         </Text>
                       </View>
                       <View className="items-center">
-                        <Text className="text-[10px] uppercase font-bold text-cyan-400">Projected</Text>
+                        <Text className="text-[10px] uppercase font-bold text-cyan-400">Historical estimate</Text>
                         <Text className="text-xs font-extrabold text-cyan-400">
-                          {query.data.analytics.projectedPoints.toFixed(1)} pts
+                          {query.data.analytics.historicalFormEstimate.toFixed(1)} pts
                         </Text>
                       </View>
                       <View className="items-end">
@@ -410,7 +413,7 @@ export default function PlayerDetailScreen() {
 
                 {/* Stat Grid with Role Benchmark Delta */}
                 <View className="flex-row flex-wrap gap-2 pt-1">
-                  <Metric label="Projected" value={`${query.data.analytics.projectedPoints.toFixed(1)} pts`} />
+                  <Metric label="Historical estimate" value={`${query.data.analytics.historicalFormEstimate.toFixed(1)} pts`} />
                   <View className="min-w-20 flex-1 rounded-lg bg-slate-950 px-3 py-2 justify-between">
                     <Text className="text-[10px] font-medium uppercase tracking-wider text-slate-500">Avg Points</Text>
                     <Text className="mt-1 text-sm font-semibold text-slate-200">
@@ -438,7 +441,7 @@ export default function PlayerDetailScreen() {
                 {query.data.analytics.form.length > 0 ? (
                   <View className="rounded-xl bg-slate-950 p-3">
                     <Text className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
-                      Recent 5 Form Trend
+                      Recent Match Scores
                     </Text>
                     <View className="mt-2 flex-row items-center gap-2">
                       {query.data.analytics.form.map((pts, idx) => (
@@ -456,7 +459,7 @@ export default function PlayerDetailScreen() {
                   <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400">Advanced Analytics</Text>
                   <Text className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">Premium</Text>
                 </View>
-                <Text className="text-xs text-slate-400">Unlock projected points, price movement deltas, and 5-game form trends.</Text>
+                <Text className="text-xs text-slate-400">Unlock historical score ranges, weighted form estimates, role comparisons, and recorded price context. These are not future-point forecasts.</Text>
                 <Pressable
                   accessibilityRole="button"
                   className="self-start rounded-lg border border-amber-500/30 bg-amber-500/15 px-3 py-1.5"
