@@ -1,6 +1,6 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { TopNavigationBar } from '../src/components/TopNavigationBar';
 import {
   getNotifications,
@@ -131,5 +131,27 @@ describe('Top navigation notification read-state refresh', () => {
       expect(mockedMarkAllNotificationsRead).toHaveBeenCalledTimes(1);
       expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['dashboard-whats-new'] });
     });
+  });
+
+  it('shows a disabled spinner while marking all header notifications as read', async () => {
+    let resolveMarkAll!: () => void;
+    mockedMarkAllNotificationsRead.mockImplementation(
+      () => new Promise<void>((resolve) => { resolveMarkAll = resolve; }),
+    );
+    const view = await openNotificationDropdown();
+
+    fireEvent.press(view.getByRole('button', { name: 'Mark all notifications as read' }));
+
+    await waitFor(() => {
+      expect(view.getByRole('button', { name: 'Marking notifications as read' })).toBeTruthy();
+      expect(view.getByLabelText('Loading mark-all action')).toBeTruthy();
+      expect(view.getByRole('button', { name: 'Marking notifications as read' }).props.accessibilityState)
+        .toMatchObject({ disabled: true, busy: true });
+    });
+
+    await act(async () => resolveMarkAll());
+    await waitFor(() => expect(
+      view.getByRole('button', { name: 'Mark all notifications as read' }),
+    ).toBeTruthy());
   });
 });

@@ -35,6 +35,7 @@ import {
   getMobileCategoryTheme,
   type MobileFeedGroupItem,
   type MobileFeedItemChild,
+  type MobileWhatsNewCategory,
 } from '@/src/features/dashboard/whats-new-grouping';
 import {
   CaptainScoringGuide,
@@ -99,6 +100,8 @@ export default function HomeScreen() {
   });
   const [whatsNewTab, setWhatsNewTab] = useState<'all' | 'friends' | 'squad' | 'tournaments'>('all');
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
+  const [markingCategories, setMarkingCategories] = useState<Set<MobileWhatsNewCategory>>(() => new Set());
+  const [whatsNewActionError, setWhatsNewActionError] = useState<string | null>(null);
   const friendActivityQuery = useQuery({
     queryKey: ['friend-activity-feed', 'dashboard'],
     queryFn: () => getFriendActivity(null),
@@ -199,6 +202,26 @@ export default function HomeScreen() {
               }]
             : []),
         ];
+
+  async function markCategoryUpdatesRead(category: MobileWhatsNewCategory, updates: DashboardUpdate[]) {
+    if (markingCategories.has(category)) return;
+    setMarkingCategories((current) => new Set(current).add(category));
+    setWhatsNewActionError(null);
+    try {
+      await Promise.all(updates.map((update) => markNotificationRead(update.id)));
+      await whatsNewQuery.refetch();
+    } catch (error) {
+      setWhatsNewActionError(
+        error instanceof Error ? error.message : 'Unable to mark these updates as read.',
+      );
+    } finally {
+      setMarkingCategories((current) => {
+        const next = new Set(current);
+        next.delete(category);
+        return next;
+      });
+    }
+  }
 
   return (
     <Screen>
@@ -516,6 +539,12 @@ export default function HomeScreen() {
                 </Pressable>
               </ScrollView>
 
+              {whatsNewActionError ? (
+                <Text accessibilityRole="alert" className="text-xs leading-5 text-red-300">
+                  {whatsNewActionError}
+                </Text>
+              ) : null}
+
               {/* Feed items */}
               <View className="gap-2">
                 {(() => {
@@ -824,6 +853,7 @@ export default function HomeScreen() {
                           const updateItems = group.items
                             .filter((i): i is { type: 'update'; data: DashboardUpdate } => i.type === 'update')
                             .map((i) => i.data);
+                          const isMarkingCategory = markingCategories.has(group.category);
 
                           return (
                             <View key={`group-${group.category}`} className="gap-2">
@@ -887,13 +917,18 @@ export default function HomeScreen() {
                                       </Text>
                                       <Pressable
                                         accessibilityRole="button"
-                                        onPress={() => {
-                                          void Promise.all(updateItems.map((u) => markNotificationRead(u.id))).catch(() => {});
-                                          void whatsNewQuery.refetch();
-                                        }}
+                                        accessibilityState={{ disabled: isMarkingCategory, busy: isMarkingCategory }}
+                                        disabled={isMarkingCategory}
+                                        onPress={() => void markCategoryUpdatesRead(group.category, updateItems)}
                                         hitSlop={8}
+                                        className="flex-row items-center gap-1"
                                       >
-                                        <Text className="text-[10px] font-bold text-cyan-400">Mark all as read</Text>
+                                        {isMarkingCategory ? (
+                                          <ActivityIndicator accessibilityLabel="Marking notifications as read" size="small" color="#22d3ee" />
+                                        ) : null}
+                                        <Text className="text-[10px] font-bold text-cyan-400">
+                                          {isMarkingCategory ? 'Marking...' : 'Mark all as read'}
+                                        </Text>
                                       </Pressable>
                                     </View>
                                   )}

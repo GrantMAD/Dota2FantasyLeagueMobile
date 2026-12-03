@@ -593,19 +593,24 @@ export function TopNavigationBar() {
                       </View>
                     ) : null}
                   </View>
-                  {unreadCount > 0 ? (
+                  {unreadCount > 0 || markAllRead.isPending ? (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Mark all notifications as read"
+                      accessibilityLabel={markAllRead.isPending ? 'Marking notifications as read' : 'Mark all notifications as read'}
+                      accessibilityState={{ disabled: markAllRead.isPending, busy: markAllRead.isPending }}
                       disabled={markAllRead.isPending}
                       style={{ minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: 4 }}
                       onPress={() => markAllRead.mutate()}
                     >
-                      <SymbolView
-                        name={{ ios: 'checkmark.circle.fill', android: 'done_all', web: 'done_all' }}
-                        size={14}
-                        tintColor={palette.accent}
-                      />
+                      {markAllRead.isPending ? (
+                        <ActivityIndicator accessibilityLabel="Loading mark-all action" size="small" color={palette.accent} />
+                      ) : (
+                        <SymbolView
+                          name={{ ios: 'checkmark.circle.fill', android: 'done_all', web: 'done_all' }}
+                          size={14}
+                          tintColor={palette.accent}
+                        />
+                      )}
                       <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '600' }}>
                         {markAllRead.isPending ? 'Marking...' : 'Mark all read'}
                       </Text>

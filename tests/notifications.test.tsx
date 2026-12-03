@@ -128,6 +128,38 @@ describe('Notifications screen', () => {
     await waitFor(() => expect(mockedMarkAllNotificationsRead).toHaveBeenCalledTimes(1));
   });
 
+  it('shows a disabled spinner while marking all notifications as read', async () => {
+    let resolveMarkAll!: () => void;
+    mockedMarkAllNotificationsRead.mockImplementation(
+      () => new Promise<void>((resolve) => { resolveMarkAll = resolve; }),
+    );
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: 0 },
+        mutations: { retry: false, gcTime: 0 },
+      },
+    });
+    queryClient = client;
+    const view = render(
+      <QueryClientProvider client={client}>
+        <NotificationsScreen />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(view.getByText('Gameweek result')).toBeTruthy());
+    fireEvent.press(view.getByRole('button', { name: 'Mark all read' }));
+
+    await waitFor(() => {
+      expect(view.getByRole('button', { name: 'Marking notifications as read' })).toBeTruthy();
+      expect(view.getByLabelText('Loading mark-all action')).toBeTruthy();
+      expect(view.getByRole('button', { name: 'Marking notifications as read' }).props.accessibilityState)
+        .toMatchObject({ disabled: true, busy: true });
+    });
+
+    await act(async () => resolveMarkAll());
+    await waitFor(() => expect(view.getByRole('button', { name: 'Mark all read' })).toBeTruthy());
+  });
+
   it('loads category-filtered cursor pages and appends the next page', async () => {
     const first = {
       id: 1,

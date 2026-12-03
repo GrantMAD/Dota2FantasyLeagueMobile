@@ -292,6 +292,8 @@ export default function NotificationsScreen() {
             {unreadCount > 0 ? (
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel={readAll.isPending ? 'Marking notifications as read' : 'Mark all read'}
+                accessibilityState={{ disabled: busy, busy: readAll.isPending }}
                 className="min-h-10 flex-1 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 px-2"
                 disabled={busy}
                 onPress={() => {
@@ -299,9 +301,14 @@ export default function NotificationsScreen() {
                   readAll.mutate();
                 }}
               >
-                <Text className="text-xs font-semibold text-slate-200">
-                  Mark all read
-                </Text>
+                <View className="flex-row items-center gap-2">
+                  {readAll.isPending ? (
+                    <ActivityIndicator accessibilityLabel="Loading mark-all action" size="small" color="#14b8a6" />
+                  ) : null}
+                  <Text className="text-xs font-semibold text-slate-200">
+                    {readAll.isPending ? 'Marking...' : 'Mark all read'}
+                  </Text>
+                </View>
               </Pressable>
             ) : null}
             <Pressable
