@@ -1,12 +1,17 @@
-import { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { getDashboardPointsBreakdown } from '@/src/features/fantasy/api';
 import {
+  CATEGORY_ACCENTS,
+  formatSignedPoints,
+  getBestGameweek,
   getCurrentGameweekContributions,
   POINT_CATEGORIES,
-  type PointCategory,
 } from '@/src/features/fantasy/points-breakdown';
+import {
+  GameweekContributionsSection,
+  getPointsModalPalette,
+} from '@/src/features/dashboard/GameweekContributionsSection';
 import { useMobileTheme } from '@/src/lib/theme';
 
 interface DashboardPointsModalProps {
@@ -16,22 +21,10 @@ interface DashboardPointsModalProps {
   currentGameweekNumber: number | null;
 }
 
-const CATEGORY_ACCENTS: Record<PointCategory, string> = {
-  combat: '#fb7185',
-  economy: '#fbbf24',
-  objective: '#34d399',
-  teamfight: '#a78bfa',
-  win: '#facc15',
-  series: '#22d3ee',
-  performance: '#60a5fa',
-  consistency: '#2dd4bf',
-  penalty: '#f87171',
-};
-
-function formatPoints(points: number): string {
-  return `${points > 0 ? '+' : ''}${points.toFixed(2)}`;
-}
-
+/**
+ * Displays the full season points breakdown modal, including category totals
+ * and an interactive per-gameweek and per-player contribution spotlight.
+ */
 export function DashboardPointsModal({
   visible,
   onClose,
@@ -40,21 +33,7 @@ export function DashboardPointsModal({
 }: DashboardPointsModalProps) {
   const { theme } = useMobileTheme();
   const isDark = theme === 'dark';
-  const colors = {
-    surface: isDark ? '#0f172a' : '#ffffff',
-    raisedSurface: isDark ? '#020617' : '#f1f5f9',
-    border: isDark ? '#334155' : '#cbd5e1',
-    divider: isDark ? '#1e293b' : '#e2e8f0',
-    primaryText: isDark ? '#f8fafc' : '#0f172a',
-    secondaryText: isDark ? '#cbd5e1' : '#334155',
-    mutedText: isDark ? '#94a3b8' : '#64748b',
-    closeBackground: isDark ? '#1e293b' : '#e2e8f0',
-    backdrop: isDark ? 'rgba(2, 6, 23, 0.82)' : 'rgba(15, 23, 42, 0.55)',
-    successSurface: isDark ? 'rgba(16, 185, 129, 0.06)' : '#ecfdf5',
-    errorSurface: isDark ? 'rgba(69, 10, 10, 0.5)' : '#fef2f2',
-    categorySurface: isDark ? 'rgba(2, 6, 23, 0.4)' : '#f8fafc',
-  };
-  const [expandedGameweekId, setExpandedGameweekId] = useState<number | null | undefined>(undefined);
+  const palette = getPointsModalPalette(isDark);
   const breakdownQuery = useQuery({
     queryKey: ['dashboard-points-breakdown'],
     queryFn: getDashboardPointsBreakdown,
@@ -67,8 +46,10 @@ export function DashboardPointsModal({
     currentGameweekId,
     currentGameweekNumber,
   );
-  const initialGameweekId = gameweekContributions[0]?.gameweekId ?? null;
-  const expandedId = expandedGameweekId === undefined ? initialGameweekId : expandedGameweekId;
+  const bestGameweek = getBestGameweek(gameweekContributions);
+  const scoredGameweeksCount = gameweekContributions.filter(
+    (gameweek) => gameweek.contributors.length > 0 || Math.abs(gameweek.points) >= 0.01,
+  ).length;
   const categorySubtotal = breakdown
     ? POINT_CATEGORIES.reduce((sum, [key]) => sum + breakdown.categoryTotals[key], 0)
     : 0;
@@ -94,11 +75,11 @@ export function DashboardPointsModal({
           width: '100%',
           height: '100%',
           justifyContent: 'flex-end',
-          backgroundColor: colors.backdrop,
+          backgroundColor: palette.backdrop,
         }}
       >
         <View
-          className="overflow-hidden rounded-t-3xl border border-slate-700 bg-slate-900"
+          className="overflow-hidden rounded-t-3xl border"
           style={{
             width: '100%',
             height: '92%',
@@ -108,74 +89,151 @@ export function DashboardPointsModal({
             overflow: 'hidden',
             borderTopLeftRadius: 24,
             borderTopRightRadius: 24,
-            borderColor: colors.border,
-            backgroundColor: colors.surface,
+            borderColor: palette.border,
+            backgroundColor: palette.surface,
           }}
         >
-          <View className="flex-row items-start justify-between gap-4 border-b px-5 py-4" style={{ borderColor: colors.divider }}>
+          <View
+            className="flex-row items-start justify-between gap-4 border-b px-5 py-4"
+            style={{ borderColor: palette.divider }}
+          >
             <View className="flex-1">
-              <Text className="text-xs font-bold uppercase tracking-[2px] text-amber-300">Season points</Text>
-              <Text accessibilityRole="header" className="mt-1 text-xl font-bold" style={{ color: colors.primaryText }}>
+              <Text
+                className="text-xs font-bold uppercase tracking-[2px]"
+                style={{ color: palette.eyebrowText }}
+              >
+                Season points
+              </Text>
+              <Text
+                accessibilityRole="header"
+                className="mt-1 text-xl font-bold"
+                style={{ color: palette.primaryText }}
+              >
                 Where your points came from
               </Text>
-              {breakdown?.seasonName ? <Text className="mt-1 text-sm" style={{ color: colors.mutedText }}>{breakdown.seasonName}</Text> : null}
+              {breakdown?.seasonName ? (
+                <Text className="mt-1 text-sm" style={{ color: palette.mutedText }}>
+                  {breakdown.seasonName}
+                </Text>
+              ) : null}
             </View>
             <Pressable
               accessibilityLabel="Close total points breakdown"
               accessibilityRole="button"
               className="min-h-11 min-w-11 items-center justify-center rounded-full"
-              style={{ backgroundColor: colors.closeBackground }}
+              style={{ backgroundColor: palette.closeBackground }}
               onPress={onClose}
             >
-              <Text className="text-xl" style={{ color: colors.secondaryText }}>×</Text>
+              <Text className="text-xl" style={{ color: palette.secondaryText }}>×</Text>
             </Pressable>
           </View>
 
           <ScrollView
             className="px-5"
             style={{ flex: 1, minHeight: 0 }}
-            contentContainerClassName="gap-6 py-5"
-            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 20, gap: 24 }}
+            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 28, gap: 22 }}
           >
             {breakdownQuery.isPending ? (
-              <View accessibilityLabel="Loading points breakdown" className="min-h-40 items-center justify-center gap-3">
+              <View
+                accessibilityLabel="Loading points breakdown"
+                className="min-h-40 items-center justify-center gap-3"
+              >
                 <ActivityIndicator color="#fbbf24" />
-                <Text className="text-sm" style={{ color: colors.secondaryText }}>Loading your score details…</Text>
+                <Text className="text-sm" style={{ color: palette.secondaryText }}>
+                  Loading your score details…
+                </Text>
               </View>
             ) : breakdownQuery.isError ? (
-                <View accessibilityRole="alert" className="gap-3 rounded-xl border p-4" style={{ backgroundColor: colors.errorSurface, borderColor: isDark ? '#7f1d1d' : '#fecaca' }}>
-                  <Text className="text-sm leading-5" style={{ color: isDark ? '#fecaca' : '#991b1b' }}>
+              <View
+                accessibilityRole="alert"
+                className="gap-3 rounded-xl border p-4"
+                style={{ backgroundColor: palette.errorSurface, borderColor: palette.errorBorder }}
+              >
+                <Text className="text-sm leading-5" style={{ color: palette.errorText }}>
                   {breakdownQuery.error instanceof Error
                     ? breakdownQuery.error.message
                     : 'Unable to load your points breakdown.'}
                 </Text>
-                <Pressable accessibilityRole="button" className="min-h-10 justify-center self-start" onPress={() => void breakdownQuery.refetch()}>
-                  <Text className="font-semibold" style={{ color: colors.primaryText }}>Try again</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  className="min-h-10 justify-center self-start"
+                  onPress={() => void breakdownQuery.refetch()}
+                >
+                  <Text className="font-semibold" style={{ color: palette.primaryText }}>Try again</Text>
                 </Pressable>
               </View>
             ) : breakdown ? (
               <>
-                <View className="rounded-xl border border-emerald-500/25 p-4" style={{ backgroundColor: colors.successSurface }}>
-                  <Text className="text-xs uppercase tracking-wider" style={{ color: colors.mutedText }}>Season total</Text>
-                  <Text
-                    className="mt-1 text-3xl font-bold"
-                    style={{ color: isDark ? '#6ee7b7' : '#047857' }}
-                  >
-                    {breakdown.totalPoints.toFixed(2)} pts
-                  </Text>
-                  <Text className="mt-2 text-xs leading-5" style={{ color: colors.mutedText }}>
-                    The saved total includes gameweek lineup scores, captain multipliers, and applicable chips.
+                <View
+                  className="gap-3 rounded-2xl border p-4"
+                  style={{ backgroundColor: palette.emeraldSurface, borderColor: palette.emeraldBorder }}
+                >
+                  <View className="flex-row items-start justify-between gap-3">
+                    <View className="flex-1">
+                      <Text
+                        className="text-xs font-semibold uppercase tracking-wider"
+                        style={{ color: palette.mutedText }}
+                      >
+                        Season total
+                      </Text>
+                      <Text
+                        className="mt-1 font-mono text-3xl font-bold"
+                        style={{ color: palette.emeraldText, fontVariant: ['tabular-nums'] }}
+                      >
+                        {breakdown.totalPoints.toFixed(2)}{' '}
+                        <Text className="font-sans text-sm font-semibold" style={{ color: palette.mutedText }}>
+                          pts
+                        </Text>
+                      </Text>
+                    </View>
+                    {bestGameweek ? (
+                      <View
+                        className="items-end rounded-xl border px-3 py-2"
+                        style={{ backgroundColor: palette.surface, borderColor: palette.divider }}
+                      >
+                        <Text
+                          className="text-[10px] font-bold uppercase tracking-wider"
+                          style={{ color: palette.amberText }}
+                        >
+                          Best week
+                        </Text>
+                        <Text
+                          className="mt-0.5 font-mono text-sm font-bold"
+                          style={{ color: palette.primaryText, fontVariant: ['tabular-nums'] }}
+                        >
+                          GW {bestGameweek.gameweekNumber} · {bestGameweek.points.toFixed(2)}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+
+                  <Text className="text-xs leading-5" style={{ color: palette.mutedText }}>
+                    Saved total across {scoredGameweeksCount} scored{' '}
+                    {scoredGameweeksCount === 1 ? 'gameweek' : 'gameweeks'}, including captain multipliers and chips.
                   </Text>
                 </View>
 
-                <View className="gap-3 rounded-2xl border p-4" style={{ backgroundColor: colors.categorySurface, borderColor: colors.border }}>
+                <View
+                  className="gap-3 rounded-2xl border p-4"
+                  style={{ backgroundColor: palette.cardSurface, borderColor: palette.border }}
+                >
                   <View className="flex-row items-center justify-between gap-3">
                     <View>
-                      <Text className="text-sm font-semibold uppercase tracking-wider" style={{ color: colors.secondaryText }}>Scoring categories</Text>
-                      <Text className="mt-1 text-xs" style={{ color: colors.mutedText }}>Category subtotal</Text>
+                      <Text
+                        className="text-sm font-semibold uppercase tracking-wider"
+                        style={{ color: palette.secondaryText }}
+                      >
+                        Scoring categories
+                      </Text>
+                      <Text className="mt-1 text-xs" style={{ color: palette.mutedText }}>
+                        Category subtotal
+                      </Text>
                     </View>
-                    <Text className="font-mono text-base font-bold" style={{ color: colors.primaryText }}>
-                      {formatPoints(categorySubtotal)} pts
+                    <Text
+                      className="font-mono text-base font-bold"
+                      style={{ color: palette.primaryText, fontVariant: ['tabular-nums'] }}
+                    >
+                      {formatSignedPoints(categorySubtotal)} pts
                     </Text>
                   </View>
                   <View className="flex-row flex-wrap justify-between gap-y-2">
@@ -184,96 +242,66 @@ export function DashboardPointsModal({
                         key={key}
                         className="gap-2 rounded-xl border p-3"
                         style={{
-                          width: '48%',
+                          width: '48.5%',
                           minHeight: 68,
-                          backgroundColor: colors.surface,
-                          borderColor: colors.divider,
+                          backgroundColor: palette.surface,
+                          borderColor: palette.divider,
                         }}
                       >
                         <View className="flex-row items-center gap-2">
-                          <View className="h-2 w-2 rounded-full" style={{ backgroundColor: CATEGORY_ACCENTS[key] }} />
-                          <Text numberOfLines={1} className="flex-1 text-xs font-medium" style={{ color: colors.mutedText }}>
+                          <View
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: CATEGORY_ACCENTS[key] }}
+                          />
+                          <Text
+                            numberOfLines={1}
+                            className="flex-1 text-xs font-medium"
+                            style={{ color: palette.mutedText }}
+                          >
                             {label}
                           </Text>
                         </View>
-                        <Text className="font-mono text-base font-semibold" style={{ color: colors.primaryText }}>
-                          {formatPoints(breakdown.categoryTotals[key])}
-                          <Text className="font-sans text-xs font-medium" style={{ color: colors.mutedText }}> pts</Text>
+                        <Text
+                          className="font-mono text-base font-semibold"
+                          style={{
+                            color: breakdown.categoryTotals[key] < 0 ? palette.errorText : palette.primaryText,
+                            fontVariant: ['tabular-nums'],
+                          }}
+                        >
+                          {formatSignedPoints(breakdown.categoryTotals[key])}
+                          <Text className="font-sans text-xs font-medium" style={{ color: palette.mutedText }}>
+                            {' '}pts
+                          </Text>
                         </Text>
                       </View>
                     ))}
                   </View>
                   {Math.abs(breakdown.unitemizedPoints) >= 0.01 ? (
-                    <View className="gap-2 border-t pt-3" style={{ borderColor: colors.divider }}>
+                    <View className="gap-2 border-t pt-3" style={{ borderColor: palette.divider }}>
                       <View className="flex-row items-center justify-between gap-3">
-                        <Text className="text-sm font-medium" style={{ color: colors.secondaryText }}>Unitemized adjustment</Text>
-                        <Text className="font-mono text-sm font-semibold" style={{ color: colors.primaryText }}>
-                          {formatPoints(breakdown.unitemizedPoints)} pts
+                        <Text className="text-sm font-medium" style={{ color: palette.secondaryText }}>
+                          Unitemized adjustment
+                        </Text>
+                        <Text
+                          className="font-mono text-sm font-semibold"
+                          style={{ color: palette.primaryText, fontVariant: ['tabular-nums'] }}
+                        >
+                          {formatSignedPoints(breakdown.unitemizedPoints)} pts
                         </Text>
                       </View>
-                      <Text className="text-xs leading-4" style={{ color: colors.mutedText }}>
+                      <Text className="text-xs leading-4" style={{ color: palette.mutedText }}>
                         Historical scoring details may be incomplete for this portion of the saved total.
                       </Text>
                     </View>
                   ) : null}
                 </View>
 
-                <View className="gap-2">
-                  <Text className="text-sm font-semibold uppercase tracking-wider" style={{ color: colors.secondaryText }}>Gameweek contributions</Text>
-                  {gameweekContributions.length === 0 ? (
-                    <Text className="rounded-xl border p-4 text-sm" style={{ color: colors.secondaryText, backgroundColor: colors.categorySurface, borderColor: colors.border }}>
-                      No saved gameweek lineups are available yet.
-                    </Text>
-                  ) : (
-                    gameweekContributions.map((gameweek) => {
-                      const expanded = expandedId === gameweek.gameweekId;
-                      return (
-                        <View key={gameweek.gameweekId} className="overflow-hidden rounded-xl border" style={{ backgroundColor: colors.categorySurface, borderColor: colors.divider }}>
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityState={{ expanded }}
-                            className="min-h-14 flex-row items-center justify-between gap-3 p-4"
-                            onPress={() => setExpandedGameweekId(expanded ? null : gameweek.gameweekId)}
-                          >
-                            <Text className="font-semibold" style={{ color: colors.primaryText }}>Gameweek {gameweek.gameweekNumber}</Text>
-                            <View className="flex-row items-center gap-2">
-                              {gameweek.benchBoost ? (
-                                <Text className="rounded-full bg-violet-500/15 px-2 py-1 text-[10px] font-bold uppercase text-violet-200">
-                                  Bench Boost
-                                </Text>
-                              ) : null}
-                              <Text className="text-sm font-bold text-emerald-300">{gameweek.points.toFixed(2)} pts</Text>
-                            </View>
-                          </Pressable>
-                          {expanded ? (
-                            <View className="border-t px-4 pb-2" style={{ borderColor: colors.divider }}>
-                              {gameweek.contributors.length === 0 ? (
-                                <Text className="py-3 text-sm" style={{ color: colors.mutedText }}>
-                                  No player scoring details are available for this gameweek.
-                                </Text>
-                              ) : gameweek.contributors.map((player) => (
-                                <View key={`${gameweek.gameweekId}-${player.playerId}`} className="flex-row items-center justify-between gap-3 border-b py-3" style={{ borderColor: colors.divider }}>
-                                  <View className="flex-1">
-                                    <Text className="font-medium" style={{ color: colors.primaryText }}>{player.name}</Text>
-                                    <Text className="mt-1 text-xs" style={{ color: colors.mutedText }}>
-                                      {player.role} · {player.basePoints.toFixed(2)} base pts
-                                      {player.isAutoSub ? ' · Auto-sub' : ''}
-                                      {player.isCaptain ? ` · Captain ${player.multiplier}x` : ''}
-                                      {!player.isCaptain && player.isViceCaptain && player.multiplier > 1
-                                        ? ` · Vice-captain ${player.multiplier}x`
-                                        : ''}
-                                    </Text>
-                                  </View>
-                                  <Text className="text-sm font-semibold text-emerald-300">{player.points.toFixed(2)} pts</Text>
-                                </View>
-                              ))}
-                            </View>
-                          ) : null}
-                        </View>
-                      );
-                    })
-                  )}
-                </View>
+                <GameweekContributionsSection
+                  gameweeks={gameweekContributions}
+                  currentGameweekId={currentGameweekId}
+                  seasonTotalPoints={breakdown.totalPoints}
+                  isDark={isDark}
+                />
               </>
             ) : null}
           </ScrollView>

@@ -14,6 +14,18 @@ export const POINT_CATEGORIES = [
 
 export type PointCategory = (typeof POINT_CATEGORIES)[number][0];
 
+export const CATEGORY_ACCENTS: Record<PointCategory, string> = {
+  combat: '#fb7185',
+  economy: '#fbbf24',
+  objective: '#34d399',
+  teamfight: '#a78bfa',
+  win: '#facc15',
+  series: '#22d3ee',
+  performance: '#60a5fa',
+  consistency: '#2dd4bf',
+  penalty: '#f87171',
+};
+
 export interface PlayerPointCategories {
   combat: number;
   economy: number;
@@ -36,6 +48,60 @@ export interface PointsContributor {
   isCaptain: boolean;
   isViceCaptain: boolean;
   isAutoSub: boolean;
+  categories: PlayerPointCategories;
+}
+
+export interface CategoryBreakdownItem {
+  key: PointCategory;
+  label: string;
+  points: number;
+  accent: string;
+}
+
+export function formatSignedPoints(points: number): string {
+  return `${points > 0 ? '+' : ''}${points.toFixed(2)}`;
+}
+
+export function getBestGameweek(
+  gameweeks: GameweekPointsBreakdown[],
+): GameweekPointsBreakdown | null {
+  if (gameweeks.length === 0) return null;
+  let best = gameweeks[0];
+  for (const gameweek of gameweeks) {
+    if (gameweek.points > best.points) {
+      best = gameweek;
+    }
+  }
+  return best;
+}
+
+export function calculateSharePercentage(part: number, total: number): number {
+  if (!Number.isFinite(part) || !Number.isFinite(total) || total <= 0 || part <= 0) {
+    return 0;
+  }
+  return Math.min(100, Math.round((part / total) * 100));
+}
+
+export function getNonZeroCategories(
+  categories: PlayerPointCategories | undefined,
+): CategoryBreakdownItem[] {
+  if (!categories) return [];
+  return POINT_CATEGORIES
+    .map(([key, label]) => ({
+      key,
+      label,
+      points: roundPoints(categories[key]),
+      accent: CATEGORY_ACCENTS[key],
+    }))
+    .filter((entry) => Math.abs(entry.points) >= 0.01)
+    .sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
+}
+
+export function hasTripleCaptainContributor(contributors: PointsContributor[]): boolean {
+  return contributors.some(
+    (contributor) =>
+      (contributor.isCaptain || contributor.isViceCaptain) && contributor.multiplier >= 3,
+  );
 }
 
 export interface GameweekPointsBreakdown {
@@ -283,7 +349,12 @@ export function parseDashboardPointsBreakdown(value: unknown): DashboardPointsBr
         : 1;
       const basePoints = sumCategories(playerCategories);
       const prior = contributors.get(selected.playerId);
-      for (const key of CATEGORY_KEYS) categories[key] += playerCategories[key] * multiplier;
+      const contributorCategories = prior?.categories ? { ...prior.categories } : EMPTY_CATEGORIES();
+      for (const key of CATEGORY_KEYS) {
+        const delta = playerCategories[key] * multiplier;
+        categories[key] += delta;
+        contributorCategories[key] += delta;
+      }
       contributors.set(selected.playerId, {
         playerId: selected.playerId,
         name: player?.inGameName || player?.name || `Player #${selected.playerId}`,
@@ -294,6 +365,7 @@ export function parseDashboardPointsBreakdown(value: unknown): DashboardPointsBr
         isCaptain: Boolean(prior?.isCaptain || isCaptain),
         isViceCaptain: Boolean(prior?.isViceCaptain || isViceCaptain),
         isAutoSub: Boolean(prior?.isAutoSub || usedBench.has(selected.playerId)),
+        categories: contributorCategories,
       });
     }
 
@@ -307,6 +379,7 @@ export function parseDashboardPointsBreakdown(value: unknown): DashboardPointsBr
           ...contributor,
           basePoints: roundPoints(contributor.basePoints),
           points: roundPoints(contributor.points),
+          categories: roundCategories(contributor.categories),
         }))
         .sort((a, b) => b.points - a.points),
       categories: roundCategories(categories),

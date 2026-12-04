@@ -1,7 +1,13 @@
 import {
+  calculateSharePercentage,
+  formatSignedPoints,
+  getBestGameweek,
   getCurrentGameweekContributions,
+  getNonZeroCategories,
+  hasTripleCaptainContributor,
   parseDashboardPointsBreakdown,
   type GameweekPointsBreakdown,
+  type PointsContributor,
 } from '../src/features/fantasy/points-breakdown';
 
 const categories = (overrides: Partial<Record<string, number>> = {}) => ({
@@ -148,8 +154,67 @@ describe('parseDashboardPointsBreakdown', () => {
 
     expect(breakdown.gameweeks[0].benchBoost).toBe(true);
     expect(breakdown.gameweeks[0].contributors).toEqual(expect.arrayContaining([
-      expect.objectContaining({ playerId: 1, points: 2, isCaptain: true }),
-      expect.objectContaining({ playerId: 6, points: 2 }),
+      expect.objectContaining({
+        playerId: 1,
+        points: 2,
+        isCaptain: true,
+        categories: expect.objectContaining({ combat: 2 }),
+      }),
+      expect.objectContaining({
+        playerId: 6,
+        points: 2,
+        categories: expect.objectContaining({ combat: 2 }),
+      }),
     ]));
+  });
+
+  it('computes best gameweek, share percentage, category summaries, and triple captain flag', () => {
+    const gw1: GameweekPointsBreakdown = {
+      gameweekId: 1,
+      gameweekNumber: 1,
+      points: 35,
+      benchBoost: false,
+      contributors: [],
+      categories: categories({ combat: 20, win: 15 }),
+    };
+    const gw2: GameweekPointsBreakdown = {
+      gameweekId: 2,
+      gameweekNumber: 2,
+      points: 62.5,
+      benchBoost: true,
+      contributors: [
+        {
+          playerId: 10,
+          name: 'Miracle',
+          role: 'Carry',
+          basePoints: 15,
+          points: 45,
+          multiplier: 3,
+          isCaptain: true,
+          isViceCaptain: false,
+          isAutoSub: false,
+          categories: categories({ combat: 30, economy: 15, penalty: -3 }),
+        },
+      ],
+      categories: categories({ combat: 30, economy: 15 }),
+    };
+
+    expect(getBestGameweek([])).toBeNull();
+    expect(getBestGameweek([gw1, gw2])?.gameweekId).toBe(2);
+    expect(calculateSharePercentage(25, 100)).toBe(25);
+    expect(calculateSharePercentage(10, 0)).toBe(0);
+    expect(formatSignedPoints(4.5)).toBe('+4.50');
+    expect(formatSignedPoints(-1.2)).toBe('-1.20');
+    expect(hasTripleCaptainContributor(gw2.contributors)).toBe(true);
+
+    const captainCategories = getNonZeroCategories(gw2.contributors[0].categories);
+    expect(captainCategories.map((item) => [item.key, item.points])).toEqual([
+      ['combat', 30],
+      ['economy', 15],
+      ['penalty', -3],
+    ]);
+
+    const emptyContributor: PointsContributor = { ...gw2.contributors[0], categories: categories() };
+    expect(getNonZeroCategories(emptyContributor.categories)).toEqual([]);
   });
 });
