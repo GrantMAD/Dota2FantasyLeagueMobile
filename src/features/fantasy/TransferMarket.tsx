@@ -191,16 +191,27 @@ export function TransferMarket({
   const selectedIn = visibleIncomingPlayers.find(
     (player) => player.id === (selectedInId ?? (quickAddIsSelected ? quickAddPlayerId : null))
   ) ?? scoutCandidatePlayers.find((p) => p.id === (selectedInId ?? (quickAddIsSelected ? quickAddPlayerId : null))) ?? null;
+  const estimatedBankAfter = selectedOut && selectedIn && selectedIn.current_price !== null
+    ? context.budget + selectedOut.current_price - selectedIn.current_price
+    : null;
+  const insufficientBudget = estimatedBankAfter !== null && estimatedBankAfter < 0;
+  const transferHitPoints = Math.max(0, 1 - context.freeTransfers) * 4;
+  const freeTransfersAfter = Math.max(0, context.freeTransfers - 1);
   const canTransfer = Boolean(
     context.fantasySeasonId &&
     !context.gameweek?.isLocked &&
     selectedOut &&
     selectedIn &&
     selectedIn.current_price !== null &&
-    selectedOut.id !== selectedIn.id
+    selectedOut.id !== selectedIn.id &&
+    !insufficientBudget
   );
 
   function requestTransferConfirmation() {
+    if (insufficientBudget) {
+      notify('Insufficient bank', 'Choose a cheaper replacement to keep your estimated balance at or above zero.', 'error');
+      return;
+    }
     if (!canTransfer || !selectedOut || !selectedIn || !context.fantasySeasonId) return;
     const fantasySeasonId = context.fantasySeasonId;
     const transfersIn = [selectedIn.id];
@@ -850,21 +861,48 @@ export function TransferMarket({
 
       {selectedOut && selectedIn && selectedIn.current_price !== null ? (
         <View
-          className="gap-1 rounded-xl border border-cyan-900/60 bg-cyan-950/30 p-3"
+          className="gap-2 rounded-xl border p-3"
           style={{
-            borderColor: isDark ? '#155e75' : '#a5f3fc',
-            backgroundColor: isDark ? 'rgba(8, 51, 68, 0.3)' : '#ecfeff',
+            borderColor: insufficientBudget
+              ? isDark ? '#f43f5e' : '#fda4af'
+              : isDark ? '#155e75' : '#a5f3fc',
+            backgroundColor: insufficientBudget
+              ? isDark ? 'rgba(159, 18, 57, 0.18)' : '#fff1f2'
+              : isDark ? 'rgba(8, 51, 68, 0.3)' : '#ecfeff',
           }}
         >
-          <Text className="text-sm font-semibold" style={{ color: isDark ? '#cffafe' : '#0e7490' }}>
-            Estimated bank after swap: {(context.budget + selectedOut.current_price - selectedIn.current_price).toFixed(1)}M
+          <Text className="text-sm font-semibold" style={{
+            color: insufficientBudget
+              ? isDark ? '#fda4af' : '#be123c'
+              : isDark ? '#cffafe' : '#0e7490',
+          }}>
+            Estimated bank after swap: {estimatedBankAfter?.toFixed(1)}M
           </Text>
-          <Text className="text-xs leading-5 text-slate-300">
-            {context.freeTransfers > 0
-              ? `${context.freeTransfers} free transfer${context.freeTransfers === 1 ? '' : 's'} available.`
-              : 'No free transfers remain; a transfer hit may apply.'}
-            {' '}The server confirms the final budget and any penalty before updating your squad.
+          <View
+            className="self-start rounded-full border px-2.5 py-1"
+            style={{
+              borderColor: transferHitPoints > 0 ? (isDark ? '#f59e0b' : '#fbbf24') : (isDark ? '#10b981' : '#6ee7b7'),
+              backgroundColor: transferHitPoints > 0
+                ? (isDark ? 'rgba(245, 158, 11, 0.12)' : '#fffbeb')
+                : (isDark ? 'rgba(16, 185, 129, 0.12)' : '#ecfdf5'),
+            }}
+          >
+            <Text
+              className="text-xs font-bold"
+              style={{ color: transferHitPoints > 0 ? (isDark ? '#fcd34d' : '#b45309') : (isDark ? '#6ee7b7' : '#047857') }}
+            >
+              {transferHitPoints > 0 ? `${transferHitPoints}-point hit` : 'No points hit'}
+            </Text>
+          </View>
+          <Text className="text-xs leading-5" style={{ color: isDark ? '#cbd5e1' : '#475569' }}>
+            {context.freeTransfers} free transfer{context.freeTransfers === 1 ? '' : 's'} available; {freeTransfersAfter} after this swap.
+            {' '}The server confirms the final balance.
           </Text>
+          {insufficientBudget ? (
+            <Text accessibilityRole="alert" className="text-xs font-semibold" style={{ color: isDark ? '#fda4af' : '#be123c' }}>
+              Insufficient bank. Choose a cheaper replacement to keep your estimated balance at or above zero.
+            </Text>
+          ) : null}
         </View>
       ) : null}
       {transferMutation.error ? (

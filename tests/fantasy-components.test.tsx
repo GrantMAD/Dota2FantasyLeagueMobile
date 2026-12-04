@@ -439,6 +439,8 @@ describe('fantasy management components', () => {
     await fireEvent.press(view.getByText('Player 1'));
     await waitFor(() => expect(view.getByText('Replacement Carry')).toBeTruthy());
     await fireEvent.press(view.getByText('Replacement Carry'));
+    expect(view.getByText('No points hit')).toBeTruthy();
+    expect(view.getByText(/1 free transfer available; 0 after this swap/)).toBeTruthy();
     await fireEvent.press(view.getByRole('button', { name: 'Review transfer' }));
 
     expect(mockedProcessTransfer).not.toHaveBeenCalled();
@@ -484,7 +486,7 @@ describe('fantasy management components', () => {
     expect(view.getByText('Selected')).toBeTruthy();
   });
 
-  it('previews estimated bank and warns when no free transfers remain', async () => {
+  it('previews estimated bank and shows the exact transfer hit and remaining count', async () => {
     mockedUseMobileTheme.mockReturnValue(getMockMobileTheme('light'));
     const incoming: MarketPlayer = {
       id: 11,
@@ -513,7 +515,49 @@ describe('fantasy management components', () => {
     expect(bankEstimate).toBeTruthy();
     expect(bankEstimate.props.style).toMatchObject({ color: '#0e7490' });
     expect(view.getByText('Review transfer').props.className).toContain('text-on-accent');
-    expect(view.getByText(/No free transfers remain; a transfer hit may apply/)).toBeTruthy();
+    expect(view.getByText('4-point hit')).toBeTruthy();
+    expect(view.getByText(/0 free transfers available; 0 after this swap/)).toBeTruthy();
+  });
+
+  it('warns and prevents reviewing a transfer that would leave a negative bank', async () => {
+    mockedUseMobileTheme.mockReturnValue(getMockMobileTheme('light'));
+    const incoming: MarketPlayer = {
+      id: 12,
+      name: 'Over-Budget Carry',
+      in_game_name: null,
+      primary_role: 'carry',
+      profile_image_url: null,
+      availability_status: 'available',
+      professional_teams: null,
+      current_price: 12,
+      recent_points: 8,
+    };
+    mockedGetPlayerMarket.mockResolvedValue([incoming]);
+    mockedGetTransferHistory.mockResolvedValue([]);
+    const view = renderWithQueryClient(
+      <TransferMarket
+        context={createContext({ budget: 1, freeTransfers: 1 })}
+        userId="manager-1"
+      />,
+    );
+
+    await selectProfessionalTeam(view);
+    await fireEvent.press(view.getByText('Player 1'));
+    await waitFor(() => expect(view.getByText('Over-Budget Carry')).toBeTruthy());
+    await fireEvent.press(view.getByText('Over-Budget Carry'));
+
+    const bankEstimate = view.getByText('Estimated bank after swap: -1.0M');
+    expect(bankEstimate.props.style).toMatchObject({ color: '#be123c' });
+    expect(view.getByRole('alert').props.children).toBe(
+      'Insufficient bank. Choose a cheaper replacement to keep your estimated balance at or above zero.',
+    );
+    expect(view.getByRole('button', { name: 'Review transfer' }).props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+
+    await fireEvent.press(view.getByRole('button', { name: 'Review transfer' }));
+    expect(mockedProcessTransfer).not.toHaveBeenCalled();
+    expect(view.queryByText(/Transfer out Player 1 and bring in Over-Budget Carry\?/)).toBeNull();
   });
 
   it('filters transfer candidates by professional team through the market query', async () => {
