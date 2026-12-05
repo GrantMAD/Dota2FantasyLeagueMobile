@@ -48,3 +48,36 @@ export function getMatchSeriesSquadAppearance(
   }
   return { kind: 'none', playerNames: [] };
 }
+
+export interface MatchRoleSquadAppearance {
+  starters: MatchSquadAppearance;
+  bench: MatchSquadAppearance;
+}
+
+/**
+ * Splits a match's squad appearance between active starters and bench/reserve
+ * players when starter IDs are known; otherwise falls back to full-squad tracking.
+ */
+export function getMatchRoleSquadAppearance(
+  match: MatchSummary,
+  ownedPlayers: FantasyPlayer[],
+  starterPlayerIds?: number[],
+): MatchRoleSquadAppearance {
+  if (starterPlayerIds === undefined) {
+    return {
+      starters: getMatchSquadAppearance(match, ownedPlayers),
+      bench: { kind: 'none', playerNames: [] },
+    };
+  }
+  const starterSet = new Set(starterPlayerIds);
+  return {
+    starters: getMatchSquadAppearance(
+      match,
+      ownedPlayers.filter((player) => starterSet.has(player.id)),
+    ),
+    bench: getMatchSquadAppearance(
+      match,
+      ownedPlayers.filter((player) => !starterSet.has(player.id)),
+    ),
+  };
+}

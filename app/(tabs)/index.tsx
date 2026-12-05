@@ -996,6 +996,7 @@ export default function HomeScreen() {
           <DashboardLiveMatches
             matches={liveMatchesQuery.data}
             ownedPlayers={query.data?.ownedPlayers ?? []}
+            starterPlayerIds={starters.map((entry) => entry.player_id)}
           />
         ) : null}
 

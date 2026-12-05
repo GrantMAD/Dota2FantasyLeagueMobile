@@ -3,18 +3,20 @@ import { View, Text, Pressable } from 'react-native';
 import { Link } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import type { MatchSummary } from '@/src/features/competition/api';
-import { getMatchSquadAppearance } from '@/src/features/competition/match-squad-appearance';
+import { getMatchRoleSquadAppearance } from '@/src/features/competition/match-squad-appearance';
 import type { FantasyPlayer } from '@/src/features/fantasy/api';
 import { useMobileTheme } from '@/src/lib/theme';
 
 interface DashboardLiveMatchesProps {
   matches: MatchSummary[];
   ownedPlayers?: FantasyPlayer[];
+  starterPlayerIds?: number[];
 }
 
 export function DashboardLiveMatches({
   matches,
   ownedPlayers = [],
+  starterPlayerIds,
 }: DashboardLiveMatchesProps) {
   const { theme } = useMobileTheme();
   const isDark = theme === 'dark';
@@ -43,6 +45,9 @@ export function DashboardLiveMatches({
     accentText: isDark ? '#67e8f9' : '#0e7490',
     confirmedText: isDark ? '#a7f3d0' : '#047857',
     confirmedBorder: isDark ? 'rgba(16, 185, 129, 0.45)' : '#a7f3d0',
+    benchSurface: isDark ? '#0c2238' : '#f0f9ff',
+    benchBorder: isDark ? 'rgba(56, 189, 248, 0.45)' : '#bae6fd',
+    benchText: isDark ? '#7dd3fc' : '#0369a1',
   };
 
   return (
@@ -85,17 +90,27 @@ export function DashboardLiveMatches({
           const direName = match.dire_team?.name ?? 'Dire';
           const radiantTag = match.radiant_team?.tag ?? 'RAD';
           const direTag = match.dire_team?.tag ?? 'DIR';
-          const appearance = getMatchSquadAppearance(match, ownedPlayers);
-          const hasSquadConnection = appearance.kind !== 'none';
-          const cardStyle = hasSquadConnection
+          const { starters: starterAppearance, bench: benchAppearance } = getMatchRoleSquadAppearance(
+            match,
+            ownedPlayers,
+            starterPlayerIds,
+          );
+          const hasStarterConnection = starterAppearance.kind !== 'none';
+          const hasBenchConnection = benchAppearance.kind !== 'none';
+          const cardStyle = hasStarterConnection
             ? {
                 backgroundColor: colors.confirmedSurface,
                 borderColor: colors.confirmedBorder,
               }
-            : {
-                backgroundColor: colors.cardSurface,
-                borderColor: colors.border,
-              };
+            : hasBenchConnection
+              ? {
+                  backgroundColor: colors.benchSurface,
+                  borderColor: colors.benchBorder,
+                }
+              : {
+                  backgroundColor: colors.cardSurface,
+                  borderColor: colors.border,
+                };
 
           return (
             <Link key={match.id} href={`/match/${match.id}`} asChild>
@@ -173,27 +188,51 @@ export function DashboardLiveMatches({
                   className="flex-row flex-wrap items-center justify-between gap-2 border-t pt-2"
                   style={{ borderColor: colors.divider }}
                 >
-                  {appearance.kind === 'confirmed' ? (
-                    <View className="min-w-0 flex-1 flex-row items-center gap-1">
-                      <SymbolView
-                        name={{ ios: 'shield.fill', android: 'shield', web: 'shield' }}
-                        size={11}
-                        tintColor={colors.confirmedText}
-                      />
-                      <Text
-                        className="shrink text-[10px] font-semibold"
-                        style={{ color: colors.confirmedText }}
-                      >
-                        {appearance.playerNames.join(', ')} in Action
+                  <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-x-2 gap-y-1">
+                    {starterAppearance.kind === 'confirmed' ? (
+                      <View className="flex-row items-center gap-1">
+                        <SymbolView
+                          name={{ ios: 'shield.fill', android: 'shield', web: 'shield' }}
+                          size={11}
+                          tintColor={colors.confirmedText}
+                        />
+                        <Text
+                          className="shrink text-[10px] font-semibold"
+                          style={{ color: colors.confirmedText }}
+                        >
+                          {starterAppearance.playerNames.join(', ')} in Action
+                        </Text>
+                      </View>
+                    ) : starterAppearance.kind === 'unconfirmed' ? (
+                      <Text className="text-[10px] font-semibold" style={{ color: isDark ? '#fcd34d' : '#b45309' }}>
+                        {starterPlayerIds === undefined ? 'Squad fixture · unconfirmed' : 'Starters fixture · unconfirmed'}
                       </Text>
-                    </View>
-                  ) : appearance.kind === 'unconfirmed' ? (
-                    <Text className="text-[10px] font-semibold" style={{ color: isDark ? '#fcd34d' : '#b45309' }}>
-                      Squad fixture · unconfirmed
-                    </Text>
-                  ) : (
-                    <Text className="text-[10px]" style={{ color: colors.mutedText }}>Live Match Centre</Text>
-                  )}
+                    ) : null}
+
+                    {benchAppearance.kind === 'confirmed' ? (
+                      <View className="flex-row items-center gap-1">
+                        <SymbolView
+                          name={{ ios: 'person.2.fill', android: 'group', web: 'group' }}
+                          size={11}
+                          tintColor={colors.benchText}
+                        />
+                        <Text
+                          className="shrink text-[10px] font-semibold"
+                          style={{ color: colors.benchText }}
+                        >
+                          {benchAppearance.playerNames.join(', ')} (Bench)
+                        </Text>
+                      </View>
+                    ) : benchAppearance.kind === 'unconfirmed' ? (
+                      <Text className="text-[10px] font-semibold" style={{ color: colors.benchText }}>
+                        {hasStarterConnection ? '+ Bench fixture' : 'Bench fixture · unconfirmed'}
+                      </Text>
+                    ) : null}
+
+                    {!hasStarterConnection && !hasBenchConnection ? (
+                      <Text className="text-[10px]" style={{ color: colors.mutedText }}>Live Match Centre</Text>
+                    ) : null}
+                  </View>
                   <Text className="text-[11px] font-semibold" style={{ color: colors.accentText }}>Details ›</Text>
                 </View>
               </Pressable>

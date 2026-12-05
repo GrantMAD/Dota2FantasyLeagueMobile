@@ -155,4 +155,54 @@ describe('DashboardLiveMatches', () => {
 
     expect(getByText('Squad fixture · unconfirmed')).toBeTruthy();
   });
+
+  it('distinguishes confirmed and unconfirmed bench players from starters when starterPlayerIds are provided', () => {
+    const ownedPlayers = [
+      {
+        id: 101,
+        name: 'Wang Chunyu',
+        in_game_name: 'Ame',
+        primary_role: 'Carry',
+        profile_image_url: null,
+        professional_teams: { id: 10, name: 'Team Spirit', slug: null },
+        availability_status: null,
+        availability_reason: null,
+        current_price: 10,
+        last_gw_points: 0,
+        recent_points: 0,
+      },
+      {
+        id: 202,
+        name: 'Alimzhan Islambekov',
+        in_game_name: 'watson',
+        primary_role: 'Carry',
+        profile_image_url: null,
+        professional_teams: { id: 20, name: 'Team Liquid', slug: null },
+        availability_status: null,
+        availability_reason: null,
+        current_price: 8,
+        last_gw_points: 0,
+        recent_points: 0,
+      },
+    ];
+
+    const confirmedSplit = render(
+      <DashboardLiveMatches
+        matches={[{ ...mockMatches[0], player_ids: [101, 202] }]}
+        ownedPlayers={ownedPlayers}
+        starterPlayerIds={[101]}
+      />,
+    );
+    expect(confirmedSplit.getByText('Ame in Action')).toBeTruthy();
+    expect(confirmedSplit.getByText('watson (Bench)')).toBeTruthy();
+
+    const unconfirmedBenchOnly = render(
+      <DashboardLiveMatches
+        matches={[{ ...mockMatches[0], player_ids: [] }]}
+        ownedPlayers={[ownedPlayers[1]]}
+        starterPlayerIds={[101]}
+      />,
+    );
+    expect(unconfirmedBenchOnly.getByText('Bench fixture · unconfirmed')).toBeTruthy();
+  });
 });
