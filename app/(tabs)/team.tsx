@@ -15,8 +15,14 @@ import { useQuery } from '@tanstack/react-query';
 import { ScreenScrollView as ScrollView } from '@/src/components/ScreenScrollView';
 import { Screen } from '@/src/components/Screen';
 import { DataFreshnessBadge } from '@/src/components/DataFreshnessBadge';
+import { useMobileFeedback } from '@/src/components/MobileFeedbackProvider';
 import { ChipActivationPanel } from '@/src/features/fantasy/ChipActivationPanel';
 import { LineupEditor } from '@/src/features/fantasy/LineupEditor';
+import {
+  confirmLineupGameweekChange,
+  confirmLineupTabChange,
+  getLineupEditorKey,
+} from '@/src/features/fantasy/lineup-gameweek-confirmation';
 import { SquadBuilder } from '@/src/features/fantasy/SquadBuilder';
 import { TransferMarket } from '@/src/features/fantasy/TransferMarket';
 import { WildcardPanel } from '@/src/features/fantasy/WildcardPanel';
@@ -144,6 +150,7 @@ function TransferInsightCard({ title, insight, positive, hasTransfers, loading, 
 }
 
 export default function TeamScreen() {
+  const { confirm } = useMobileFeedback();
   const { theme } = useMobileTheme();
   const lineupPlanIconTint = theme === 'dark' ? '#2dd4bf' : '#0f766e';
   const params = useLocalSearchParams<{
@@ -163,6 +170,8 @@ export default function TeamScreen() {
     : undefined;
   const query = useFantasyContext();
   const [selectedGameweekId, setSelectedGameweekId] = useState<number | undefined>();
+  const [isLineupDirty, setIsLineupDirty] = useState(false);
+  const [preservedLineupSignature, setPreservedLineupSignature] = useState<string | null>(null);
   const [isGameweekPickerVisible, setIsGameweekPickerVisible] = useState(false);
   const [tabSelection, setTabSelection] = useState<{
     tab: 'squad' | 'lineup' | 'transfers' | 'history';
@@ -177,6 +186,10 @@ export default function TeamScreen() {
       ? 'transfers'
     : requestedTab ?? 'squad';
   const lineupContext = selectedGameweekId === undefined ? query.data : lineupQuery.data;
+  const lineupContextSignature = lineupContext?.lineup
+    .map((entry) => `${entry.slot}-${entry.player_id}-${entry.is_captain}-${entry.is_vice_captain}`)
+    .sort()
+    .join(',') ?? '';
   const defaultGameweekId = query.data?.defaultGameweekId ?? query.data?.gameweek?.id ?? null;
   const lineupGameweeks = useMemo(() => {
     const gameweeks = query.data?.availableGameweeks ?? [];
@@ -199,6 +212,40 @@ export default function TeamScreen() {
   const selectedLineupGameweek = lineupGameweeks.find(
     (gameweek) => gameweek.id === (selectedGameweekId ?? defaultGameweekId)
   ) ?? null;
+  function selectLineupGameweek(gameweekId: number) {
+    const nextSelectedGameweekId = gameweekId === defaultGameweekId ? undefined : gameweekId;
+    setIsGameweekPickerVisible(false);
+    if (gameweekId === (selectedGameweekId ?? defaultGameweekId)) return;
+
+    void confirmLineupGameweekChange(isLineupDirty, confirm).then((canSwitch) => {
+      if (!canSwitch) return;
+      setIsLineupDirty(false);
+      setPreservedLineupSignature(null);
+      setSelectedGameweekId(nextSelectedGameweekId);
+    });
+  }
+  function selectTeamTab(tab: 'squad' | 'lineup' | 'transfers' | 'history') {
+    const nextSelection = { tab, quickAddKey };
+    if (tab === activeTab || activeTab !== 'lineup' || !isLineupDirty) {
+      setTabSelection(nextSelection);
+      return;
+    }
+
+    void confirmLineupTabChange(true, confirm).then((canLeave) => {
+      if (!canLeave) return;
+      setIsLineupDirty(false);
+      setPreservedLineupSignature(null);
+      setTabSelection(nextSelection);
+    });
+  }
+  function updateLineupDirtyState(dirty: boolean) {
+    setIsLineupDirty(dirty);
+    if (dirty) {
+      setPreservedLineupSignature((current) => current ?? lineupContextSignature);
+    } else {
+      setPreservedLineupSignature(null);
+    }
+  }
   const isCurrentLineupGameweek = (gameweekId: number, status: string) =>
     gameweekId === (query.data?.gameweek?.id ?? defaultGameweekId) || status === 'active';
   const historyQuery = useQuery({
@@ -365,7 +412,7 @@ export default function TeamScreen() {
                       ? 'border-brand-500 bg-brand-500/15'
                       : 'border-slate-700 bg-slate-950'
                   }`}
-                  onPress={() => setTabSelection({ tab, quickAddKey })}
+                  onPress={() => selectTeamTab(tab)}
                 >
                   <Text className={`text-sm font-bold ${activeTab === tab ? 'text-brand-300' : 'text-slate-400'}`}>
                     {label}
@@ -722,10 +769,7 @@ export default function TeamScreen() {
                                       : theme === 'dark' ? '#0f172a' : '#f8fafc',
                                   }}
                                   onPress={() => {
-                                    setSelectedGameweekId(
-                                      gameweek.id === defaultGameweekId ? undefined : gameweek.id
-                                    );
-                                    setIsGameweekPickerVisible(false);
+                                    selectLineupGameweek(gameweek.id);
                                   }}
                                 >
                                   <View>
@@ -815,9 +859,14 @@ export default function TeamScreen() {
                     </View>
                   ) : lineupContext ? (
                     <LineupEditor
-                      key={`${lineupContext.gameweek?.id ?? 'none'}:${lineupContext.lineup.map((entry) => `${entry.slot}-${entry.player_id}-${entry.is_captain}-${entry.is_vice_captain}`).join(',')}`}
+                      key={getLineupEditorKey(
+                        `${lineupContext.fantasySeasonId ?? 'none'}:${lineupContext.gameweek?.id ?? 'none'}`,
+                        lineupContextSignature,
+                        isLineupDirty ? preservedLineupSignature : null,
+                      )}
                       context={lineupContext}
                       userId={session.user.id}
+                      onDirtyChange={updateLineupDirtyState}
                     />
                   ) : null
                 ) : null}

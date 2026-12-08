@@ -267,20 +267,28 @@ describe('fantasy management components', () => {
     jest.restoreAllMocks();
   });
 
-  it('saves the selected captain and vice-captain only after lineup edits', async () => {
+  it('shows unsaved state, saves the selected captain and vice-captain, then clears the dirty state', async () => {
     mockedSaveLineup.mockResolvedValue();
     const context = createContext();
-    const view = renderWithQueryClient(<LineupEditor context={context} userId="manager-1" />);
+    const onDirtyChange = jest.fn();
+    const view = renderWithQueryClient(
+      <LineupEditor context={context} userId="manager-1" onDirtyChange={onDirtyChange} />,
+    );
 
     expect(view.getByText('C')).toBeTruthy();
     expect(view.getByText('VC')).toBeTruthy();
     expect(view.getByRole('button', { name: 'Save lineup' }).props.accessibilityState.disabled).toBe(true);
+    expect(view.queryByText('Unsaved changes')).toBeNull();
     await fireEvent.press(view.getAllByRole('button', { name: 'Captain' })[1]);
+    expect(view.getByText('Unsaved changes')).toBeTruthy();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
     expect(view.getByRole('button', { name: 'Save lineup' }).props.accessibilityState.disabled).toBe(false);
     await fireEvent.press(view.getByRole('button', { name: 'Save lineup' }));
 
     await waitFor(() => expect(mockedSaveLineup).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(view.getByText('Lineup saved successfully.')).toBeTruthy());
+    expect(view.queryByText('Unsaved changes')).toBeNull();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
     await waitFor(() => expect(queryClients[0].isMutating()).toBe(0));
     expect(mockedSaveLineup).toHaveBeenCalledWith({
       fantasySeasonId: 12,
@@ -290,6 +298,83 @@ describe('fantasy management components', () => {
         expect.objectContaining({ playerId: 1, slot: 'carry', isCaptain: false, isViceCaptain: true }),
       ]),
     }, expect.any(Object));
+  });
+
+  it('keeps local edits when refreshed context includes a different saved lineup', async () => {
+    const context = createContext();
+    const view = renderWithQueryClient(
+      <LineupEditor context={context} userId="manager-1" />,
+    );
+
+    await fireEvent.press(view.getAllByRole('button', { name: 'Captain' })[1]);
+    const refreshedLineup = context.lineup.map((entry) => ({
+      ...entry,
+      is_captain: entry.player_id === 3,
+      is_vice_captain: entry.player_id === 4,
+    }));
+    view.rerender(
+      <QueryClientProvider client={queryClients[queryClients.length - 1]}>
+        <MobileFeedbackProvider>
+          <LineupEditor context={{ ...context, lineup: refreshedLineup }} userId="manager-1" />
+        </MobileFeedbackProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(view.getByText(/Captain: Player 2/)).toBeTruthy();
+    expect(view.getByText(/Vice-Captain: Player 1/)).toBeTruthy();
+    expect(view.getByText('Unsaved changes')).toBeTruthy();
+  });
+
+  it('swaps eligible occupied slots and keeps captaincy with each player', async () => {
+    mockedSaveLineup.mockResolvedValue();
+    const context = createContext();
+    const lineup = context.lineup.map((entry) => ({
+      ...entry,
+      is_captain: entry.player_id === 4,
+      is_vice_captain: entry.player_id === 5,
+    }));
+    const view = renderWithQueryClient(
+      <LineupEditor context={{ ...context, lineup }} userId="manager-1" />,
+    );
+
+    await fireEvent.press(view.getByRole('button', { name: 'Change Hard Support player' }));
+    await fireEvent.press(view.getByRole('button', { name: /Player 4/ }));
+    await fireEvent.press(view.getByRole('button', { name: 'Save lineup' }));
+
+    await waitFor(() => expect(mockedSaveLineup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lineup: expect.arrayContaining([
+          expect.objectContaining({ playerId: 4, slot: 'hard_support', isCaptain: true, isViceCaptain: false }),
+          expect.objectContaining({ playerId: 5, slot: 'support', isCaptain: false, isViceCaptain: true }),
+        ]),
+      }),
+      expect.any(Object),
+    ));
+  });
+
+  it('announces when replacing the captain clears that leadership assignment', async () => {
+    const context = createContext({
+      ownedPlayers: [...startingPlayers, createPlayer(6, 'carry')],
+    });
+    const view = renderWithQueryClient(<LineupEditor context={context} userId="manager-1" />);
+
+    await fireEvent.press(view.getByRole('button', { name: 'Change Carry player' }));
+    await fireEvent.press(view.getByRole('button', { name: /Player 6/ }));
+
+    expect(view.getByText('Captaincy cleared')).toBeTruthy();
+    expect(view.getByText('Captain assignment cleared because Player 1 left the starting five.')).toBeTruthy();
+  });
+
+  it('announces when moving a leader to the bench clears captaincy', async () => {
+    const view = renderWithQueryClient(
+      <LineupEditor context={createContext()} userId="manager-1" />,
+    );
+
+    await fireEvent.press(view.getByRole('button', { name: 'Choose Bench 1 player' }));
+    await fireEvent.press(view.getByRole('button', { name: /Player 1/ }));
+
+    expect(view.getByText('Captaincy cleared')).toBeTruthy();
+    expect(view.getByText('Captain assignment cleared because Player 1 left the starting five.')).toBeTruthy();
   });
 
   it('explains lineup difficulty, shows leadership selections, and lists missing requirements', () => {

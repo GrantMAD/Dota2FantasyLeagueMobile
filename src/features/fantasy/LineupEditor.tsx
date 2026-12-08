@@ -53,6 +53,41 @@ function makeLineupEntry(
   };
 }
 
+function moveLineupEntry(entry: FantasyLineupEntry, slot: LineupSlot): FantasyLineupEntry {
+  const isStarter = STARTER_SLOTS.includes(slot as (typeof STARTER_SLOTS)[number]);
+  return {
+    ...entry,
+    slot,
+    is_starter: isStarter,
+    is_captain: isStarter && entry.is_captain,
+    is_vice_captain: isStarter && entry.is_vice_captain,
+  };
+}
+
+function getLeadershipLosses(
+  entry: FantasyLineupEntry,
+  destination: LineupSlot | null,
+  playerName: string,
+): string[] {
+  const movesToBench = destination === null
+    || !STARTER_SLOTS.includes(destination as (typeof STARTER_SLOTS)[number]);
+  if (!movesToBench) return [];
+
+  const losses: string[] = [];
+  if (entry.is_captain) {
+    losses.push(`Captain assignment cleared because ${playerName} left the starting five.`);
+  }
+  if (entry.is_vice_captain) {
+    losses.push(`Vice-Captain assignment cleared because ${playerName} left the starting five.`);
+  }
+  return losses;
+}
+
+function getLineupPlayerName(entry: FantasyLineupEntry, playersById: Map<number, FantasyPlayer>): string {
+  const player = playersById.get(entry.player_id) ?? entry.professional_players;
+  return player ? player.in_game_name || player.name : `Player ${entry.player_id}`;
+}
+
 function getLineupError(lineup: FantasyLineupEntry[]): string | null {
   if (STARTER_SLOTS.some((slot) => !lineup.some((entry) => entry.slot === slot))) {
     return 'Assign an eligible player to each of the five starting roles.';
@@ -192,9 +227,10 @@ function LineupFixtureDetails({
 interface LineupEditorProps {
   context: FantasyContext;
   userId: string;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function LineupEditor({ context, userId }: LineupEditorProps) {
+export function LineupEditor({ context, userId, onDirtyChange }: LineupEditorProps) {
   const queryClient = useQueryClient();
   const { confirm, notify } = useMobileFeedback();
   const { colors, theme } = useMobileTheme();
@@ -259,6 +295,8 @@ export function LineupEditor({ context, userId }: LineupEditorProps) {
   const mutation = useMutation({
     mutationFn: saveLineup,
     onSuccess: () => {
+      setDirty(false);
+      onDirtyChange?.(false);
       notify('Lineup saved', 'Your gameweek lineup has been updated.');
       void queryClient.invalidateQueries({ queryKey: ['fantasy-context', userId] });
     },
@@ -327,24 +365,89 @@ export function LineupEditor({ context, userId }: LineupEditorProps) {
     ? viceCaptainPlayer.in_game_name || viceCaptainPlayer.name
     : viceCaptainEntry ? `Player ${viceCaptainEntry.player_id}` : 'Not selected';
 
+  function markDirty() {
+    setDirty(true);
+    onDirtyChange?.(true);
+  }
+
   function assignPlayer(slot: LineupSlot, player: FantasyPlayer) {
     const existingEntry = lineup.find((entry) => entry.player_id === player.id);
+    if (existingEntry?.slot === slot) {
+      setActiveSlot(null);
+      return;
+    }
+
+    const targetEntry = lineup.find((entry) => entry.slot === slot);
+    const leadershipChanges: string[] = [];
+    let updatedEntries: FantasyLineupEntry[];
+
+    if (existingEntry && targetEntry) {
+      const sourceSlot = ALL_SLOTS.find((candidate) => candidate === existingEntry.slot);
+      const targetPlayer = playersById.get(targetEntry.player_id) ?? targetEntry.professional_players;
+      if (!sourceSlot || !targetPlayer || !isEligibleForSlot(targetPlayer, sourceSlot)) {
+        notify(
+          'Players cannot be swapped',
+          `${targetPlayer?.in_game_name || targetPlayer?.name || 'The selected player'} is not eligible for ${sourceSlot ? SLOT_LABELS[sourceSlot] : 'the current slot'}. Choose another player.`,
+          'error',
+        );
+        return;
+      }
+
+      const selectedName = player.in_game_name || player.name;
+      const targetName = targetPlayer.in_game_name || targetPlayer.name;
+      leadershipChanges.push(...getLeadershipLosses(existingEntry, slot, selectedName));
+      leadershipChanges.push(...getLeadershipLosses(targetEntry, sourceSlot, targetName));
+      updatedEntries = lineup
+        .filter((entry) => entry !== existingEntry && entry !== targetEntry)
+        .concat(
+          moveLineupEntry(existingEntry, slot),
+          moveLineupEntry(targetEntry, sourceSlot),
+        );
+    } else if (existingEntry) {
+      leadershipChanges.push(...getLeadershipLosses(
+        existingEntry,
+        slot,
+        player.in_game_name || player.name,
+      ));
+      updatedEntries = lineup
+        .filter((entry) => entry !== existingEntry)
+        .concat(moveLineupEntry(existingEntry, slot));
+    } else {
+      if (targetEntry) {
+        leadershipChanges.push(...getLeadershipLosses(
+          targetEntry,
+          null,
+          getLineupPlayerName(targetEntry, playersById),
+        ));
+      }
+      updatedEntries = lineup
+        .filter((entry) => entry !== targetEntry)
+        .concat(makeLineupEntry(slot, player, undefined));
+    }
+
     mutation.reset();
-    setLineup((current) => [
-      ...current.filter((entry) => entry.slot !== slot && entry.player_id !== player.id),
-      makeLineupEntry(slot, player, existingEntry),
-    ]);
-    setDirty(true);
+    setLineup(updatedEntries);
+    markDirty();
     setSaveError(null);
     setActiveSlot(null);
+    if (leadershipChanges.length > 0) {
+      notify('Captaincy cleared', leadershipChanges.join(' '), 'info');
+    }
   }
 
   function clearSlot(slot: LineupSlot) {
+    const entry = entriesBySlot.get(slot);
+    const leadershipChanges = entry
+      ? getLeadershipLosses(entry, null, getLineupPlayerName(entry, playersById))
+      : [];
     mutation.reset();
     setLineup((current) => current.filter((entry) => entry.slot !== slot));
-    setDirty(true);
+    markDirty();
     setSaveError(null);
     setActiveSlot(null);
+    if (leadershipChanges.length > 0) {
+      notify('Captaincy cleared', leadershipChanges.join(' '), 'info');
+    }
   }
 
   function setCaptain(playerId: number, isViceCaptain: boolean) {
@@ -365,7 +468,7 @@ export function LineupEditor({ context, userId }: LineupEditorProps) {
         is_vice_captain: entry.player_id === nextViceCaptainId,
       }));
     });
-    setDirty(true);
+    markDirty();
     setSaveError(null);
   }
 
@@ -654,6 +757,11 @@ export function LineupEditor({ context, userId }: LineupEditorProps) {
         </View>
       ) : null}
       {saveError ? <Text accessibilityRole="alert" className="text-sm leading-5 text-red-300">{saveError}</Text> : null}
+      {dirty ? (
+        <Text accessibilityLiveRegion="polite" className="text-sm font-medium text-amber-200">
+          Unsaved changes
+        </Text>
+      ) : null}
       {mutation.isSuccess ? (
         <Text accessibilityRole="text" className="text-sm font-medium text-emerald-300">Lineup saved successfully.</Text>
       ) : null}
