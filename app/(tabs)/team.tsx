@@ -21,6 +21,7 @@ import { LineupEditor } from '@/src/features/fantasy/LineupEditor';
 import {
   confirmLineupGameweekChange,
   confirmLineupTabChange,
+  getLineupContextForDisplay,
   getLineupEditorKey,
 } from '@/src/features/fantasy/lineup-gameweek-confirmation';
 import { SquadBuilder } from '@/src/features/fantasy/SquadBuilder';
@@ -30,6 +31,7 @@ import { WildcardTransferBuilder } from '@/src/features/fantasy/WildcardTransfer
 import { SquadRosterView } from '@/src/features/fantasy/SquadRosterView';
 import { useFantasyContext } from '@/src/features/fantasy/hooks';
 import { getTransferHistory, getTransferHistoryAnalytics } from '@/src/features/fantasy/api';
+import type { FantasyContext } from '@/src/features/fantasy/api';
 import type { TransferInsight } from '@/src/features/fantasy/transfer-history-analytics';
 import { useAuth } from '@/src/lib/auth';
 import { useMobileTheme } from '@/src/lib/theme';
@@ -170,6 +172,7 @@ export default function TeamScreen() {
     : undefined;
   const query = useFantasyContext();
   const [selectedGameweekId, setSelectedGameweekId] = useState<number | undefined>();
+  const [lastSuccessfulLineupContext, setLastSuccessfulLineupContext] = useState<FantasyContext | null>(null);
   const [isLineupDirty, setIsLineupDirty] = useState(false);
   const [preservedLineupSignature, setPreservedLineupSignature] = useState<string | null>(null);
   const [isGameweekPickerVisible, setIsGameweekPickerVisible] = useState(false);
@@ -186,7 +189,12 @@ export default function TeamScreen() {
       ? 'transfers'
     : requestedTab ?? 'squad';
   const lineupContext = selectedGameweekId === undefined ? query.data : lineupQuery.data;
-  const lineupContextSignature = lineupContext?.lineup
+  const displayedLineupContext = getLineupContextForDisplay(
+    lineupContext,
+    lastSuccessfulLineupContext,
+    selectedGameweekId !== undefined && lineupQuery.isError,
+  );
+  const lineupContextSignature = displayedLineupContext?.lineup
     .map((entry) => `${entry.slot}-${entry.player_id}-${entry.is_captain}-${entry.is_vice_captain}`)
     .sort()
     .join(',') ?? '';
@@ -221,6 +229,7 @@ export default function TeamScreen() {
       if (!canSwitch) return;
       setIsLineupDirty(false);
       setPreservedLineupSignature(null);
+      if (lineupContext) setLastSuccessfulLineupContext(lineupContext);
       setSelectedGameweekId(nextSelectedGameweekId);
     });
   }
@@ -843,32 +852,42 @@ export default function TeamScreen() {
                 {session?.user.id ? (
                   selectedGameweekId !== undefined && lineupQuery.isPending ? (
                     <ActivityIndicator accessibilityLabel="Loading selected gameweek lineup" color="#14b8a6" />
-                  ) : selectedGameweekId !== undefined && lineupQuery.isError ? (
-                    <View accessibilityRole="alert" className="rounded-2xl border border-red-900 bg-red-950 p-4">
-                      <Text className="font-semibold text-red-200">Lineup unavailable</Text>
-                      <Text className="mt-2 text-sm text-red-100">
-                        {lineupQuery.error instanceof Error ? lineupQuery.error.message : 'Please try again.'}
-                      </Text>
-                      <Pressable
-                        accessibilityRole="button"
-                        className="mt-3 min-h-11 justify-center"
-                        onPress={() => void lineupQuery.refetch()}
-                      >
-                        <Text className="font-semibold text-slate-50">Try again</Text>
-                      </Pressable>
-                    </View>
-                  ) : lineupContext ? (
-                    <LineupEditor
-                      key={getLineupEditorKey(
-                        `${lineupContext.fantasySeasonId ?? 'none'}:${lineupContext.gameweek?.id ?? 'none'}`,
-                        lineupContextSignature,
-                        isLineupDirty ? preservedLineupSignature : null,
-                      )}
-                      context={lineupContext}
-                      userId={session.user.id}
-                      onDirtyChange={updateLineupDirtyState}
-                    />
-                  ) : null
+                  ) : (
+                    <>
+                      {selectedGameweekId !== undefined && lineupQuery.isError ? (
+                        <View accessibilityRole="alert" className="rounded-2xl border border-red-900 bg-red-950 p-4">
+                          <Text className="font-semibold text-red-200">Lineup unavailable</Text>
+                          <Text className="mt-2 text-sm text-red-100">
+                            {lineupQuery.error instanceof Error ? lineupQuery.error.message : 'Please try again.'}
+                          </Text>
+                          {displayedLineupContext ? (
+                            <Text className="mt-2 text-sm text-red-100">
+                              Showing the last successfully loaded lineup while this gameweek is unavailable.
+                            </Text>
+                          ) : null}
+                          <Pressable
+                            accessibilityRole="button"
+                            className="mt-3 min-h-11 justify-center"
+                            onPress={() => void lineupQuery.refetch()}
+                          >
+                            <Text className="font-semibold text-slate-50">Try again</Text>
+                          </Pressable>
+                        </View>
+                      ) : null}
+                      {displayedLineupContext ? (
+                        <LineupEditor
+                          key={getLineupEditorKey(
+                            `${displayedLineupContext.fantasySeasonId ?? 'none'}:${displayedLineupContext.gameweek?.id ?? 'none'}`,
+                            lineupContextSignature,
+                            isLineupDirty ? preservedLineupSignature : null,
+                          )}
+                          context={displayedLineupContext}
+                          userId={session.user.id}
+                          onDirtyChange={updateLineupDirtyState}
+                        />
+                      ) : null}
+                    </>
+                  )
                 ) : null}
                 {session?.user.id ? <ChipActivationPanel context={query.data} userId={session.user.id} /> : null}
                   </>

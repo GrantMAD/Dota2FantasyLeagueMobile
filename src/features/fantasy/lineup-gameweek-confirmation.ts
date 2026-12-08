@@ -1,3 +1,11 @@
+export function getLineupContextForDisplay<T>(
+  currentContext: T | undefined,
+  lastSuccessfulContext: T | null,
+  hasLoadError: boolean,
+): T | null {
+  return currentContext ?? (hasLoadError ? lastSuccessfulContext : null);
+}
+
 interface ConfirmationOptions {
   title: string;
   message: string;

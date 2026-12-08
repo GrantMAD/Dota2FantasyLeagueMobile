@@ -1,8 +1,24 @@
 import {
   confirmLineupGameweekChange,
   confirmLineupTabChange,
+  getLineupContextForDisplay,
   getLineupEditorKey,
 } from '../src/features/fantasy/lineup-gameweek-confirmation';
+
+describe('getLineupContextForDisplay', () => {
+  it('uses the last successful context when the selected gameweek fails', () => {
+    const lastSuccessfulContext = { gameweekId: 12 };
+
+    expect(getLineupContextForDisplay(undefined, lastSuccessfulContext, true)).toBe(lastSuccessfulContext);
+  });
+
+  it('does not replace the current context or show stale data without a load error', () => {
+    const currentContext = { gameweekId: 13 };
+
+    expect(getLineupContextForDisplay(currentContext, { gameweekId: 12 }, true)).toBe(currentContext);
+    expect(getLineupContextForDisplay(undefined, { gameweekId: 12 }, false)).toBeNull();
+  });
+});
 
 describe('confirmLineupGameweekChange', () => {
   it('switches without prompting when the lineup is clean', async () => {
