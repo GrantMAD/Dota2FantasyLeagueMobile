@@ -29,6 +29,7 @@ import { getAnalytics } from '@/src/features/analytics/api';
 import { getLeagues, getLeagueActivity, getLatestRankChangeForUser } from '@/src/features/leagues/api';
 import { markNotificationRead } from '@/src/features/notifications/api';
 import { useAuth } from '@/src/lib/auth';
+import { getSupabaseClient } from '@/src/lib/supabase';
 import { useMobileTheme } from '@/src/lib/theme';
 import {
   groupMobileWhatsNewItems,
@@ -64,6 +65,29 @@ export default function HomeScreen() {
   const profileQuery = useQuery({
     queryKey: ['manager-profile'],
     queryFn: getManagerProfile,
+    enabled: Boolean(session),
+    staleTime: 60_000,
+  });
+  const seasonEndBannerQuery = useQuery({
+    queryKey: ['dashboard-season-end-banner'],
+    queryFn: async () => {
+      const { data, error } = await getSupabaseClient()
+        .from('seasons')
+        .select('id, name, status, start_date')
+        .order('id', { ascending: false })
+        .limit(10);
+      if (error || !Array.isArray(data) || data.length === 0) return null;
+      const rows = data as Array<{ id: number; name: string; status: string; start_date: string | null }>;
+      if (rows.some((s) => s.status === 'active')) return null;
+      const ended = rows.find((s) => s.status === 'ended');
+      if (!ended) return null;
+      const next = rows.find((s) => s.status === 'planning') ?? null;
+      return {
+        endedSeasonName: ended.name || 'Season',
+        nextSeasonName: next?.name ?? null,
+        nextSeasonStartDate: next?.start_date ?? null,
+      };
+    },
     enabled: Boolean(session),
     staleTime: 60_000,
   });
@@ -1078,6 +1102,41 @@ export default function HomeScreen() {
                   <Text className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Starting Five</Text>
                   <Text className="text-[11px] text-slate-400">Tap a player for score details</Text>
                 </View>
+                {seasonEndBannerQuery.data && (
+                  <View
+                    accessibilityLabel="Season ended notice"
+                    className={`rounded-2xl border border-amber-500/30 p-4 ${isDark ? 'bg-amber-500/10' : 'bg-amber-50'}`}
+                  >
+                    <View className="flex-row items-start gap-3">
+                      <View className="h-9 w-9 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/15">
+                        <SymbolView
+                          name={{ ios: 'trophy.fill', android: 'emoji_events', web: 'emoji_events' }}
+                          tintColor={isDark ? '#fbbf24' : '#b45309'}
+                          size={18}
+                        />
+                      </View>
+                      <View className="flex-1">
+                        <Text className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                          {seasonEndBannerQuery.data.endedSeasonName} has ended
+                        </Text>
+                        <Text className={`mt-0.5 text-xs leading-5 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                          {seasonEndBannerQuery.data.nextSeasonName
+                            ? `${seasonEndBannerQuery.data.nextSeasonName} is coming soon. `
+                            : 'The next season is coming soon. '}
+                          View your final results and highlights in your Season Recap.
+                        </Text>
+                        <Link href="/season-recap" asChild>
+                          <Pressable
+                            accessibilityRole="button"
+                            className="mt-3 self-start rounded-xl bg-amber-500 px-3.5 py-2"
+                          >
+                            <Text className="text-xs font-bold text-slate-950">View Season Recap</Text>
+                          </Pressable>
+                        </Link>
+                      </View>
+                    </View>
+                  </View>
+                )}
                 <DashboardTransferredOutBanner
                   starters={starters}
                   ownedPlayerIds={query.data.ownedPlayers.map((player) => player.id)}

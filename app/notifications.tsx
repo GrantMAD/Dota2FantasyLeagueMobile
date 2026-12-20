@@ -50,6 +50,15 @@ type NotificationPresentation = {
 function notificationPresentation(notification: ManagerNotification): NotificationPresentation {
   const { type, metadata } = notification;
   const priceChange = Number(metadata?.price_change ?? 0);
+  if (type === 'season_ended') {
+    return {
+      label: 'Season ended',
+      icon: { ios: 'trophy.fill', android: 'emoji_events', web: 'emoji_events' },
+      color: '#fbbf24',
+      surface: 'border-amber-500/30 bg-amber-500/10',
+      row: 'border-l-amber-500',
+    };
+  }
   if (type === 'issue_report_status') {
     return {
       label: 'Issue report',

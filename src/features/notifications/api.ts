@@ -33,6 +33,7 @@ export type NotificationAction = {
     | '/gameweeks'
     | '/leagues'
     | '/report-issue'
+    | '/season-recap'
     | { pathname: '/team'; params: { tab: 'lineup' | 'transfers' } }
     | { pathname: '/report-issue'; params: { reportId: string } }
     | { pathname: '/league/[id]'; params: { id: string } }
@@ -145,6 +146,7 @@ export function notificationCategoryForType(type: string): Exclude<NotificationC
     case 'gameweek_result':
     case 'rank_movement':
     case 'rank_update':
+    case 'season_ended':
       return 'scoring';
     case 'league_activity':
     case 'league_result':
@@ -169,6 +171,9 @@ function metadataId(metadata: Record<string, unknown> | null, key: string): stri
 }
 
 export function notificationActionFor(notification: ManagerNotification): NotificationAction {
+  if (notification.type === 'season_ended') {
+    return { label: 'View season recap', href: '/season-recap' };
+  }
   if (notification.type === 'issue_report_status') {
     const reportId = metadataId(notification.metadata, 'issue_report_id');
     if (reportId) {
