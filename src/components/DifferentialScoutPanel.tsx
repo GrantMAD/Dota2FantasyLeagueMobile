@@ -7,7 +7,7 @@ import { getManagerProfile } from '@/src/features/account/api';
 import { buildPlayerMarketSignals } from '@/src/features/fantasy/player-market-signals';
 import type { MarketPlayer } from '@/src/features/fantasy/api';
 import { useMobileTheme } from '@/src/lib/theme';
-import { canUsePremiumFeature } from '@/src/lib/premium';
+import { canUsePremiumFeature, PREMIUM_ENABLED } from '@/src/lib/premium';
 import { formatPlayerPriceCompact } from '../lib/format-price';
 
 interface DifferentialScoutPanelProps {
@@ -20,7 +20,12 @@ interface DifferentialScoutPanelProps {
 
 type FilterType = 'all' | 'differential';
 
-export function DifferentialScoutPanel({
+export function DifferentialScoutPanel(props: DifferentialScoutPanelProps) {
+  if (!PREMIUM_ENABLED) return null;
+  return <DifferentialScoutPanelInner {...props} />;
+}
+
+function DifferentialScoutPanelInner({
   candidates,
   selectedPlayerInId,
   onSelectPlayerIn,

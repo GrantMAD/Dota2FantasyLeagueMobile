@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { ScreenScrollView as ScrollView } from '@/src/components/ScreenScrollView';
-import { Link } from 'expo-router';
+import { Link, Redirect } from 'expo-router';
+import { PREMIUM_ENABLED } from '@/src/lib/premium';
 import { Screen } from '@/src/components/Screen';
 import { TextField } from '@/src/components/TextField';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -56,6 +57,13 @@ const capabilities = [
 ];
 
 export default function PremiumScreen() {
+  if (!PREMIUM_ENABLED) {
+    return <Redirect href="/" />;
+  }
+  return <PremiumScreenInner />;
+}
+
+function PremiumScreenInner() {
   const { session } = useAuth();
   const queryClient = useQueryClient();
   const { confirm } = useMobileFeedback();

@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Link, type Href } from 'expo-router';
+import { PREMIUM_ENABLED } from '@/src/lib/premium';
 import { SymbolView } from 'expo-symbols';
 import { ScreenScrollView as ScrollView } from '@/src/components/ScreenScrollView';
 import { Button } from '@/src/components/Button';
@@ -130,13 +131,15 @@ const MORE_SECTIONS: {
         href: { pathname: '/report-issue', params: { pageUrl: '/more' } },
         icon: { ios: 'exclamationmark.bubble.fill', android: 'feedback', web: 'feedback' },
       },
-      {
-        label: 'Premium',
-        description: 'Explore available features and join the waitlist',
-        href: '/premium',
-        icon: { ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' },
-        featured: true,
-      },
+      ...(PREMIUM_ENABLED
+        ? [{
+            label: 'Premium',
+            description: 'Explore available features and join the waitlist',
+            href: '/premium' as const,
+            icon: { ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' } as const,
+            featured: true,
+          }]
+        : []),
     ],
   },
   {

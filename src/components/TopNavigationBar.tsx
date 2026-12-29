@@ -28,7 +28,7 @@ import {
 } from '@/src/features/notifications/api';
 import { useAuth } from '@/src/lib/auth';
 import { useMobileTheme } from '@/src/lib/theme';
-import { isPremiumUser } from '@/src/lib/premium';
+import { isPremiumUser, PREMIUM_ENABLED } from '@/src/lib/premium';
 
 type OpenDropdown = 'notifications' | 'profile' | 'search' | null;
 
@@ -51,7 +51,9 @@ const searchDestinations: { label: string; description: string; href: Href }[] =
   { label: 'Help', description: 'Frequently asked questions', href: '/help' },
   { label: 'Report an issue', description: 'Submit a bug, error, or UI problem', href: '/report-issue' },
   { label: 'Profile', description: 'Manager identity and account settings', href: '/profile' },
-  { label: 'Premium Tools', description: 'Planned advanced fantasy tools', href: '/premium' },
+  ...(PREMIUM_ENABLED
+    ? [{ label: 'Premium Tools', description: 'Planned advanced fantasy tools', href: '/premium' as const }]
+    : []),
 ];
 
 const profileMenuItems: {
@@ -364,7 +366,7 @@ export function TopNavigationBar() {
                           {userLabel}
                         </Text>
                       </Pressable>
-                      {isPremiumUser(profileQuery.data) ? (
+                      {PREMIUM_ENABLED && isPremiumUser(profileQuery.data) ? (
                         <Pressable
                           accessibilityLabel="Premium subscription"
                           accessibilityHint="Shows information about your Premium subscription"
@@ -398,7 +400,7 @@ export function TopNavigationBar() {
                         </Pressable>
                       ) : null}
                     </View>
-                    {premiumTooltipVisible && isPremiumUser(profileQuery.data) ? (
+                    {PREMIUM_ENABLED && premiumTooltipVisible && isPremiumUser(profileQuery.data) ? (
                       <Text
                         accessibilityRole="text"
                         style={{
@@ -441,7 +443,7 @@ export function TopNavigationBar() {
                   ) : null}
                 </View>
                 <View>
-                  {!isPremiumUser(profileQuery.data) ? (
+                  {PREMIUM_ENABLED && !isPremiumUser(profileQuery.data) ? (
                     <Pressable
                       accessibilityLabel="Upgrade to Premium"
                       accessibilityRole="button"
