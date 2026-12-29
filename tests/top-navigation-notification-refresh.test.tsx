@@ -42,6 +42,7 @@ jest.mock('@/src/lib/theme', () => ({
 }));
 
 jest.mock('@/src/lib/premium', () => ({
+  PREMIUM_ENABLED: false,
   isPremiumUser: () => false,
 }));
 

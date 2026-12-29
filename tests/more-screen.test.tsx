@@ -46,7 +46,6 @@ describe('More navigation hub', () => {
       'Learn & Rules',
       'Help',
       'Report an issue',
-      'Premium',
       'Profile & Settings',
       'Sign out',
     ]) {

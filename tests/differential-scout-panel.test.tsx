@@ -15,6 +15,11 @@ jest.mock('../src/features/account/api', () => ({
   getManagerProfile: jest.fn(),
 }));
 
+jest.mock('../src/lib/premium', () => ({
+  ...jest.requireActual('../src/lib/premium'),
+  PREMIUM_ENABLED: true,
+}));
+
 jest.mock('../src/lib/theme', () => ({
   useMobileTheme: jest.fn(),
 }));
