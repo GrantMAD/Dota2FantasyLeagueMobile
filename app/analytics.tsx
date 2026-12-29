@@ -7,6 +7,7 @@ import { SymbolView } from 'expo-symbols';
 import { ScreenScrollView as ScrollView } from '@/src/components/ScreenScrollView';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'expo-router';
+import { PREMIUM_ENABLED } from '@/src/lib/premium';
 import { Screen } from '@/src/components/Screen';
 import { AnalyticsExplainer } from '@/src/features/analytics/AnalyticsExplainer';
 import { getAnalytics } from '@/src/features/analytics/api';
@@ -295,11 +296,13 @@ export default function AnalyticsScreen() {
             Review your fantasy results, role contributions, captaincy, and player value.
           </Text>
         </View>
-        <Link href="/premium" asChild>
-          <Pressable accessibilityRole="button" className="min-h-10 self-start justify-center rounded-lg border border-amber-500/30 bg-amber-500/10 px-3">
-            <Text className="text-sm font-semibold text-amber-300">Explore Premium Tools →</Text>
-          </Pressable>
-        </Link>
+        {PREMIUM_ENABLED && (
+          <Link href="/premium" asChild>
+            <Pressable accessibilityRole="button" className="min-h-10 self-start justify-center rounded-lg border border-amber-500/30 bg-amber-500/10 px-3">
+              <Text className="text-sm font-semibold text-amber-300">Explore Premium Tools →</Text>
+            </Pressable>
+          </Link>
+        )}
 
         {query.isPending ? (
           <View accessibilityLabel="Loading analytics" className="items-center py-12">
