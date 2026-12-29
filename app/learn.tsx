@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import { ScreenScrollView as ScrollView } from '@/src/components/ScreenScrollView';
 import { Link } from 'expo-router';
+import { PREMIUM_ENABLED } from '@/src/lib/premium';
 import { Screen } from '@/src/components/Screen';
 import { LearningResourcesNav } from '@/src/components/LearningResourcesNav';
 
@@ -133,11 +134,13 @@ export default function LearnScreen() {
         </View>
 
         <View className="flex-row gap-3">
-          <Link href="/premium" asChild>
-            <Pressable className="min-h-11 flex-1 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 px-3">
-              <Text className="font-semibold text-amber-300">Premium Tools</Text>
-            </Pressable>
-          </Link>
+          {PREMIUM_ENABLED && (
+            <Link href="/premium" asChild>
+              <Pressable className="min-h-11 flex-1 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 px-3">
+                <Text className="font-semibold text-amber-300">Premium Tools</Text>
+              </Pressable>
+            </Link>
+          )}
         </View>
         <LearningResourcesNav currentPage="learn" />
         <View className="rounded-2xl border border-cyan-900/60 bg-cyan-950/30 p-4">
